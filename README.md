@@ -1,13 +1,26 @@
 # Codex SDK for Blood
 
+[![CI](https://github.com/jimmystridh/codex-sdk-blood/actions/workflows/ci.yml/badge.svg)](https://github.com/jimmystridh/codex-sdk-blood/actions/workflows/ci.yml)
+
 An unofficial port of the [OpenAI Codex Python SDK](https://github.com/openai/codex/tree/cc8ab2ea5654c15673ca3095fee461c88429a0c3/sdk/python) to [Blood](https://github.com/anomalyco/blood).
 It starts `codex app-server` and handles threads, turns, streaming, approvals and logins.
 See [UPSTREAM.md](UPSTREAM.md) for version and feature coverage. OpenAI does not maintain or endorse this port.
 
+## Install
+
+Use Blood 0.0.22, Clang 16 or newer and the Codex CLI. From the directory containing your app's `package.blood`, run
+
+```sh
+blood pkg add https://github.com/jimmystridh/codex-sdk-blood.git \
+  --branch main --name codex --caps Clock,Env,Fs,Process,Random
+```
+
+Blood records the chosen commit in `package.lock`. Commit that file with your app and use `blood pkg update codex` to pick up changes.
+The SDK uses the environment and filesystem to find and configure the CLI, starts it as a child process, and uses the clock and randomness for retries.
+
 ## Quickstart
 
-The workspace pins Blood 0.0.22. You'll also need Clang 16 or newer and the Codex CLI.
-Run `blood run examples.hello.main -- "Say hello"` from this checkout to try a read-only turn with your own login.
+This program starts a read-only turn using your Codex login.
 The [approval handler](#approvals) in this example accepts any command or file change requests it receives.
 
 ```blood
