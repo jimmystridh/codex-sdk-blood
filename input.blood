@@ -1,0 +1,92 @@
+namespace codex
+
+/// One piece of what a user says.
+@derive(Eq, Show)
+pub enum InputItem {
+    Text { text: str },
+    /// An image as a data URL.
+    Image { url: str },
+    /// An image file. The app server reads it.
+    LocalImage { path: str },
+    /// A skill by name, and where it is.
+    Skill { name: str, path: str },
+    /// Something that the text mentions, and where it is.
+    Mention { name: str, path: str },
+}
+
+priv fn on_the_wire(items: Vec<InputItem>) -> Vec<UserInput> {
+    items.map { item =>
+        match item {
+            .Text { text } => .Text { value: TextUserInput { text: text.clone() } },
+            .Image { url } => .ImageImage { value: ImageUserInput { url: url.clone() } },
+            .LocalImage { path } => .LocalImage { value: LocalImageUserInput { path: path.clone() } },
+            .Skill { name, path } => .Skill { value: SkillUserInput { name: name.clone(), path: path.clone() } },
+            .Mention { name, path } => .Mention { value: MentionUserInput { name: name.clone(), path: path.clone() } },
+        }
+    }
+}
+
+/// What a user can say: a text, an [[InputItem]] or a list of them.
+pub trait Input {
+    fn items(x: Self) -> Vec<InputItem>;
+}
+
+impl Input for str { fn items(x: Self) -> Vec<InputItem> { [.Text { text: x.clone() }] } }
+impl Input for InputItem { fn items(x: Self) -> Vec<InputItem> { [x.clone()] } }
+impl Input for Vec<InputItem> { fn items(x: Self) -> Vec<InputItem> { x.clone() } }
+
+/// Content from another agent, a tool or an application, which nobody should mistake for the user.
+///
+/// It has the authority of a tool result: below what the user and the developer say, and it
+/// authorizes and approves nothing. It is the whole input of a turn. It can't be mixed with
+/// [[InputItem]]s or used to steer.
+@derive(Eq)
+pub struct ExternalMessage {
+    /// The tool that delivers it.
+    pub tool_name: str,
+    pub content: ExternalContent,
+    pub tool_namespace: Option<str> = .None,
+}
+
+/// What a tool brought back.
+@derive(Eq)
+pub enum ExternalContent {
+    Text { text: str },
+    /// Content items as a function result has them in the Responses API, such as
+    /// `{"type": "input_text", "text": "..."}`.
+    Items { items: Vec<std.json.Value> },
+}
+
+/// What a turn can start with: anything a user can say, or an [[ExternalMessage]].
+pub trait RunInput {
+    fn turn_input(x: Self) -> TurnInput fails { Error };
+}
+
+/// The input of a turn in the form that the protocol wants.
+@derive(Eq)
+pub struct TurnInput {
+    pub items: Vec<InputItem> = [],
+    /// Set if a tool speaks instead of the user.
+    pub tool_output: Option<ExternalMessage> = .None,
+}
+
+impl RunInput for str { fn turn_input(x: Self) -> TurnInput fails { Error } { TurnInput { items: x.items() } } }
+impl RunInput for InputItem { fn turn_input(x: Self) -> TurnInput fails { Error } { TurnInput { items: x.items() } } }
+impl RunInput for Vec<InputItem> { fn turn_input(x: Self) -> TurnInput fails { Error } { TurnInput { items: x.items() } } }
+impl RunInput for ExternalMessage {
+    fn turn_input(x: Self) -> TurnInput fails { Error } {
+        if x.tool_name.trim().is_empty() { fail .InvalidInput { message: "ExternalMessage.tool_name must be a nonempty string" } }
+        TurnInput { tool_output: .Some(x.clone()) }
+    }
+}
+
+priv fn write_tool_output(mut w: std.json.Writer, message: ExternalMessage) {
+    w.field_object("toolOutput") { mut w =>
+        w.field_str("name", message.tool_name)
+        w.field_opt("namespace", message.tool_namespace)
+        match message.content {
+            .Text { text } => w.field_str("output", text),
+            .Items { items } => w.field("output", items),
+        }
+    }
+}

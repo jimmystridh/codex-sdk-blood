@@ -1,0 +1,193 @@
+namespace codex
+
+/// Whether every member of `part` is in `whole` with the same value, at every depth.
+priv fn has_all_of(whole: std.json.Value, part: std.json.Value) -> bool {
+    if whole is .List { items: have } && part is .List { items: want } {
+        if have.len() != want.len() { return false }
+        for i in 0..want.len() { if !has_all_of(have[i], want[i]) { return false } }
+        return true
+    }
+    let .Object { keys, .. } = part else { return whole == part }
+    for i in 0..keys.len() {
+        if whole.get_view(keys[i]) is .Some(have) && part.get_view(keys[i]) is .Some(want) {
+            if !has_all_of(have, want) { return false }
+        } else { return false }
+    }
+    true
+}
+
+/// Whether reading `text` as `T` and writing it again keeps everything.
+priv fn survives<T: std.Json>(text: str) -> bool fails { std.json.Bad } {
+    let again = std.json.encode(std.json.decode<T>(text)?)
+    has_all_of(std.json.decode<std.json.Value>(again)?, std.json.decode<std.json.Value>(text)?)
+}
+
+/// Whether `call` hands `result` over as it is, and sent `params` as they are.
+priv fn passes_through(method: str, params: str, result: str) -> bool needs { AppServer, FakeServer } fails { Error, std.json.Bad } {
+    FakeServer.will_answer(method, ["{\"id\":<id>,\"result\":$result}"])
+    let got = call<std.json.Value>(method, params)?
+    let heard = FakeServer.heard()
+    got == std.json.decode<std.json.Value>(result)? && heard[heard.len() - 1].body == params
+}
+
+test "model provider responses preserve wire fields for each auth mode" {
+    let auths: Vec<str> = [r#"{"mode":"none"}"#, r#"{"mode":"environmentVariable","envKey":"GATEWAY_KEY"}"#, r#"{"mode":"externallyConfigured","envKey":"EXTERNAL_KEY"}"#]
+    let gateways = auths.map { auth => "{\"id\":\"gateway\",\"name\":\"Gateway\",\"canEdit\":true,\"baseUrl\":\"https://gateway.example.test\",\"settings\":{\"type\":\"customGateway\",\"auth\":$auth}}" }
+    let providers: Vec<str> = [
+        r#"{"id":"openai","name":"OpenAI","canEdit":false,"baseUrl":null,"settings":{"type":"openai"}}"#,
+        r#"{"id":"amazon-bedrock","name":"Amazon Bedrock Mantle","canEdit":true,"baseUrl":null,"settings":{"type":"bedrock","profile":"work","region":"us-east-1"}}"#,
+        r#"{"id":"gcp","name":"Google Cloud Vertex AI","canEdit":true,"baseUrl":null,"settings":{"type":"gcp","projectId":"test-project","location":"global","credentialFile":"/host/adc.json"}}"#,
+        gateways[0].clone(), gateways[1].clone(), gateways[2].clone(),
+    ]
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        assert passes_through("modelProvider/list", "{}", "{\"data\":[${std.text.join(providers, ",")}],\"defaultProviderId\":\"gcp\",\"canChangeDefault\":true}")?
+        for p in providers { assert passes_through("modelProvider/config/write", "{}", "{\"provider\":$p}")? }
+    }
+}
+
+test "provider patch preserves explicit null and omitted fields" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        for settings in [
+            r#"{"type":"customGateway","name":"Gateway","baseUrl":"https://example.test"}"#,
+            r#"{"type":"customGateway","providerId":"team","envKey":null}"#,
+            r#"{"type":"bedrock","providerId":"amazon-bedrock","region":null}"#,
+            r#"{"type":"bedrock","providerId":"amazon-bedrock-runtime","profile":"work"}"#,
+            r#"{"type":"gcp","providerId":"gcp","credentialFile":null,"location":"global"}"#,
+        ] { assert passes_through("modelProvider/config/write", "{\"settings\":$settings}", "{}")? }
+    }
+}
+
+test "approval review paths preserve existing wrappers" {
+    assert std.json.encode(CommandGuardianApprovalReviewAction { command: "pwd", cwd: "/workspace", source: .Shell }) == r#"{"command":"pwd","cwd":"/workspace","source":"shell","type":"command"}"#
+    assert std.json.encode(ApplyPatchGuardianApprovalReviewAction { cwd: "/workspace", files: ["/workspace/file"] }) == r#"{"cwd":"/workspace","files":["/workspace/file"],"type":"applyPatch"}"#
+}
+
+test "model list preserves daybreak availability from older and newer hosts" {
+    for availability in ["", "available", "enrollmentRequired", "unavailableForModel", "default", "futureStatus"] {
+        let extra = if availability.is_empty() { "" } else { ",\"daybreakAvailability\":\"$availability\"" }
+        let wire = "{\"data\":[{\"id\":\"model-id\",\"model\":\"model-id\",\"displayName\":\"Model\",\"description\":\"A caller-visible model\",\"hidden\":false,\"isDefault\":false,\"defaultReasoningEffort\":\"medium\",\"supportedReasoningEfforts\":[],\"availableAccessPrograms\":{\"cyber\":[\"standard\",\"daybreakBlue\",\"daybreakRed\"]$extra}}],\"nextCursor\":null}"
+        provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+            FakeServer.will_answer("model/list", ["{\"id\":<id>,\"result\":$wire}"])
+            let listed = models()?
+            assert has_all_of(std.json.decode<std.json.Value>(std.json.encode(listed))?, std.json.decode<std.json.Value>(wire)?)
+            assert listed.data[0].available_access_programs is .Some(programs) && programs.daybreak_availability is .Some(found) && found.name() == if availability.is_empty() { "default" } else { availability.clone() }
+        }
+    }
+}
+
+test "plan type accepts business prolite from newer runtime" {
+    let who = std.json.decode<GetAccountResponse>(r#"{"account":{"type":"chatgpt","email":"user@example.com","planType":"self_serve_business_prolite"},"requiresOpenaiAuth":true}"#)?
+    assert who.account is .Some(.Chatgpt(account)) && account.plan_type == .SelfServeBusinessProlite
+    let updated = event("account/updated", r#"{"authMode":"chatgpt","planType":"self_serve_business_prolite"}"#).notification
+    assert updated.payload is .Raw { params } && text_at(params, "planType") == .Some(PlanType.SelfServeBusinessProlite.name())
+    let limits = event("account/rateLimits/updated", r#"{"rateLimits":{"planType":"self_serve_business_prolite"}}"#).notification
+    assert limits.payload is .Raw { params } && params.get_view("rateLimits") is .Some(rates) && text_at(rates, "planType") == .Some("self_serve_business_prolite")
+}
+
+test "reasoning effort preserves enum constants and accepts future values" {
+    assert std.json.decode<ReasoningEffortOption>(r#"{"description":"Balanced","reasoningEffort":"medium"}"#)?.reasoning_effort == .Medium
+    let future = std.json.decode<ReasoningEffortOption>(r#"{"description":"Future","reasoningEffort":"future"}"#)?
+    assert future.reasoning_effort == .Unrecognized { name: "future" }
+    assert std.json.encode(future) == r#"{"description":"Future","reasoningEffort":"future"}"#
+    assert turn_params("thread-1", TurnInput {}, TurnOptions { effort: .Some(.Max) }).ends_with(r#""effort":"max"}"#)
+    assert turn_params("thread-1", TurnInput {}, TurnOptions { effort: .Some(.Ultra) }).ends_with(r#""effort":"ultra"}"#)
+}
+
+test "thread source preserves enum constants and accepts future values" {
+    assert [ThreadSource.User.name(), ThreadSource.Subagent.name(), ThreadSource.MemoryConsolidation.name()] == ["user", "subagent", "memory_consolidation"]
+    assert start_params(ThreadStartOptions { thread_source: .Some(.User) }).ends_with(r#""threadSource":"user"}"#)
+    assert fork_params("thread-1", ThreadForkOptions { thread_source: .Some(.Unrecognized { name: "future_source" }) }).ends_with(r#""threadSource":"future_source"}"#)
+}
+
+test "thread resume response accepts auto review reviewer" {
+    let result = r#"{"approvalPolicy":"on-request","approvalsReviewer":"auto_review","cwd":"/tmp","model":"gpt-5","modelProvider":"openai","sandbox":{"type":"dangerFullAccess"},"thread":{"cliVersion":"1.0.0","createdAt":1,"cwd":"/tmp","ephemeral":false,"id":"thread-1","modelProvider":"openai","preview":"","sessionId":"session-1","source":"cli","status":{"type":"idle"},"turns":[],"updatedAt":1}}"#
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.will_answer("thread/resume", ["{\"id\":<id>,\"result\":$result}"])
+        assert thread_resume("thread-1")?.id == "thread-1"
+    }
+    assert std.json.decode<ApprovalsReviewer>(r#""auto_review""#)? == .AutoReview
+    assert std.json.decode<SandboxPolicy>(r#"{"type":"dangerFullAccess"}"#)? is .DangerFullAccess(_)
+}
+
+test "generated audio inputs preserve inline and file shapes" {
+    assert std.json.decode<UserInput>(r#"{"type":"audio","fileId":"file_audio"}"#)? is .AudioFileIdUserInput1(_)
+    assert std.json.decode<UserInput>(r#"{"type":"audio","url":"data:audio/wav;base64,YXVkaW8="}"#)? is .AudioAudio(_)
+    assert survives<UserInput>(r#"{"type":"audio","fileId":"file_audio"}"#)?
+    assert survives<AudioUserInput>(r#"{"type":"audio","url":"data:audio/wav;base64,YXVkaW8="}"#)?
+    assert survives<FileIdUserInput1>(r#"{"type":"audio","fileId":"file_audio"}"#)?
+}
+
+test "generated image generation thread item alias remains available" {
+    let inline = r#"{"failure":null,"id":"image_1","result":"aW1hZ2U=","revisedPrompt":null,"savedPath":null,"status":"completed","transparentBackground":null,"type":"imageGeneration"}"#
+    assert std.json.decode<ThreadItem>(inline)? is .ImageGenerationResult(item) && item.result == "aW1hZ2U="
+    assert survives<ThreadItem>(inline)?
+}
+
+test "answer display is read in thread history and notifications" {
+    let display = r#"{"version":1,"mode":"show","trustedContacts":"check","annotation":{"kind":"wellbeingHelpline","subject":"answer"},"additionalV1Field":true}"#
+    let item = "{\"id\":\"a\",\"type\":\"agentMessage\",\"text\":\"answer\",\"moderation\":{\"moderated\":true,\"display\":$display}}"
+    let done = std.json.decode<ItemCompletedNotification>("{\"threadId\":\"t\",\"turnId\":\"u\",\"completedAtMs\":1,\"item\":$item}")?
+    let history = std.json.decode<Turn>("{\"id\":\"u\",\"status\":\"completed\",\"items\":[$item]}")?
+    for found in [done.item, history.items[0].clone()] {
+        assert found is .AgentMessage(message) && message.moderation is .Some(moderation) && moderation.moderated && moderation.display is .Some(.Show(shown)) && shown.trusted_contacts.name() == "check"
+    }
+    let newer = std.json.decode<ItemCompletedNotification>(r#"{"threadId":"t","turnId":"u","completedAtMs":1,"item":{"id":"a","type":"agentMessage","text":"answer","moderation":{"moderated":false,"display":{"version":2,"mode":"new"}}}}"#)?
+    assert newer.item is .AgentMessage(message) && message.moderation is .Some(moderation) && moderation.moderated && moderation.display is .Some(.Unrecognized { value }) && value.encode() == r#"{"version":2,"mode":"new"}"#
+}
+
+test "unknown items, tags and names survive" {
+    let odd = r#"{"type":"hologram","id":"h","beams":[1,2.50,12345678901234567890]}"#
+    assert std.json.decode<ThreadItem>(odd)? is .Unrecognized { value } && value.encode() == odd
+    assert std.json.encode(std.json.decode<ThreadItem>(odd)?) == odd
+    assert std.json.decode<TurnStatus>(r#""paused""#)? == .Unrecognized { name: "paused" }
+    assert std.json.decode<CodexErrorInfo>(r#"{"httpConnectionFailed":{"httpStatusCode":502}}"#)? is .Structured { value } && value.encode() == r#"{"httpConnectionFailed":{"httpStatusCode":502}}"#
+    let bent = r#"{"type":"agentMessage","id":5}"#
+    assert std.json.decode<ThreadItem>(bent)? is .Unrecognized { value } && value.encode() == bent
+}
+
+test "root exports turn result" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("hi"))
+        let TurnResult { id, status, error, started_at, completed_at, duration_ms, final_response, items, usage } = ask("hello")?
+        assert id.starts_with("turn-") && status == .Completed && error.is_none()
+        assert started_at == .Some(1) && completed_at == .Some(2) && duration_ms == .Some(1_000)
+        assert final_response == .Some("hi") && items.len() == 2 && usage.is_some()
+    }
+}
+
+test "package and default client versions follow project version" {
+    provide { std.sys.SystemFs } { assert std.sys.Fs.read_text("package.blood")?.contains("version: \"$VERSION\"") }
+    assert Config {}.client_version == VERSION
+}
+
+priv fn moderation_with(display: str) -> AgentMessageModeration fails { std.json.Bad } { std.json.decode("{\"moderated\":false,\"display\":$display}")? }
+
+test "a message counts as moderated if its display isn't fully understood" {
+    for display in [
+        "null",
+        r#"{"version":1,"mode":"show","trustedContacts":"skip"}"#,
+        r#"{"version":1,"mode":"show","trustedContacts":"skip","annotation":{"kind":"wellbeingHelpline","subject":"prompt"}}"#,
+        r#"{"version":1,"mode":"hide","replacement":{"kind":"wellbeingPromptHelpline"}}"#,
+        r#"{"version":1,"mode":"block","reason":{"kind":"cyber","trustedAccess":null}}"#,
+        r#"{"version":1,"mode":"block","reason":{"kind":"protection","protectionType":"p"}}"#,
+    ] {
+        let read = moderation_with(display)?
+        assert !read.moderated
+        assert (read.display is .Some(.Unrecognized { .. })) == false
+    }
+    for display in [
+        r#"{"version":2,"mode":"show","trustedContacts":"skip"}"#,
+        r#"{"mode":"show","trustedContacts":"skip"}"#,
+        r#"{"version":1,"mode":"show","trustedContacts":"later"}"#,
+        r#"{"version":1,"mode":"show","trustedContacts":"skip","annotation":{"kind":"new"}}"#,
+        r#"{"version":1,"mode":"show","trustedContacts":"skip","annotation":{"kind":"wellbeingHelpline","subject":"new"}}"#,
+        r#"{"version":1,"mode":"hide","replacement":{"kind":"new"}}"#,
+        r#"{"version":1,"mode":"block","reason":{"kind":"new"}}"#,
+        r#"{"version":1,"mode":"new"}"#,
+        r#""show""#,
+    ] {
+        let read = moderation_with(display)?
+        assert read.moderated
+        assert read.display is .Some(.Unrecognized { value }) && value.encode() == display
+    }
+}

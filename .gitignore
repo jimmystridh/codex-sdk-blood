@@ -1,0 +1,12 @@
+.blood/
+*.o
+*.obj
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+__pycache__/
+/hello
+/approvals
+/concurrent

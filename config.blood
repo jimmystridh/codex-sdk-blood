@@ -1,0 +1,95 @@
+namespace codex
+
+/// How to start the app server and what to tell it about the program that uses it.
+///
+/// The defaults find the CLI through the `CODEX_BINARY` environment variable, and then as `codex`
+/// on the `PATH`.
+pub struct Config {
+    /// The CLI to run.
+    pub codex_bin: Option<str> = .None,
+    /// The whole command line, for a CLI that needs a wrapper. Everything below up to `cwd` is ignored.
+    pub launch_args_override: Option<Vec<str>> = .None,
+    /// Settings as `key=value`, passed with `--config`.
+    pub config_overrides: Vec<str> = [],
+    /// The directory the CLI runs in.
+    pub cwd: Option<str> = .None,
+    /// Variables to add to this program's own environment, or to replace in it.
+    pub env: Map<str, str> = Map.new(),
+    pub client_name: str = "codex_blood_sdk",
+    pub client_title: str = "Codex Blood SDK",
+    pub client_version: str = VERSION,
+    /// Whether to ask for the parts of the protocol that may still change. Some options need it.
+    pub experimental_api: bool = true,
+}
+
+/// The version of this package.
+pub const VERSION: str = "0.1.0"
+
+/// A command line for the app server, the surroundings to run it in, and this program's introduction.
+pub struct Launch {
+    priv program: str = "",
+    priv args: Vec<str> = [],
+    priv cwd: str = "",
+    priv env: Vec<str> = [],
+    /// Arguments that come before the listen option. A custom command line has none.
+    priv own_args: Option<Vec<str>> = .None,
+    /// Where temporary files go.
+    priv temporary: str = "/tmp",
+    /// The parameters of the `initialize` request.
+    priv introduction: str = "{}",
+}
+
+/// Finds the CLI and works out how to start it. It fails if there is no CLI to be found.
+pub fn Config.launch(config: Config) -> Launch needs { std.sys.Env, std.sys.Fs } fails { Error } {
+    let env = child_environment(config.env)
+    let cwd = config.cwd.clone() ?? ""
+    let temporary = std.sys.Env.var_non_empty("TMPDIR") ?? "/tmp"
+    if config.launch_args_override is .Some(line) {
+        if line.is_empty() { fail .InvalidInput { message: "Config.launch_args_override must name a program" } }
+        return Launch { program: line[0].clone(), args: line.slice(1, line.len()), cwd, env, own_args: .None, temporary, introduction: introduction(config) }
+    }
+    let own_args: Vec<str> = []
+    for setting in config.config_overrides {
+        own_args.push("--config")
+        own_args.push(setting.clone())
+    }
+    own_args.push("app-server")
+    let args = own_args.clone()
+    args.push("--listen")
+    args.push("stdio://")
+    Launch { program: codex_program(config)?, args, cwd, env, own_args: .Some(own_args), temporary, introduction: introduction(config) }
+}
+
+priv fn codex_program(config: Config) -> str needs { std.sys.Env, std.sys.Fs } fails { Error } {
+    let wanted = if config.codex_bin.is_some() { config.codex_bin.clone() } else { std.sys.Env.var_non_empty("CODEX_BINARY") }
+    if wanted is .Some(path) {
+        if !(std.sys.Fs.exists(path) ?? false) {
+            fail .InvalidInput { message: "Codex binary not found at $path. Set Config.codex_bin to a valid binary path." }
+        }
+        return path.clone()
+    }
+    std.sys.which("codex", .AllowScripts) ?? fail Error.InvalidInput { message: "Codex isn't on the PATH. Install the Codex CLI, or set Config.codex_bin." }
+}
+
+/// This program's environment with `changes` applied, as `NAME=value`.
+priv fn child_environment(changes: Map<str, str>) -> Vec<str> needs { std.sys.Env } {
+    let merged: Map<str, str> = Map.new()
+    for (name, value) in std.sys.Env.vars() { merged.insert(name.clone(), value.clone()) }
+    changes.for_each { name, value => merged.insert(name.clone(), value.clone()) }
+    let entries: Vec<str> = []
+    merged.for_each { name, value => entries.push("$name=$value") }
+    entries
+}
+
+priv fn introduction(config: Config) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_object("clientInfo") { mut w =>
+            w.field_str("name", config.client_name)
+            w.field_str("title", config.client_title)
+            w.field_str("version", config.client_version)
+        }
+        w.field_object("capabilities") { mut w => w.field_bool("experimentalApi", config.experimental_api) }
+    }
+    w.finish()
+}

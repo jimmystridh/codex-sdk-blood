@@ -1,0 +1,170 @@
+namespace codex
+
+/// The parts of a `turn/start` or `turn/steer` request that say something.
+@derive(std.Json)
+priv struct Told { input: std.json.Value, @std.Json(rename: "toolOutput") tool_output: Option<std.json.Value> = .None }
+
+priv fn told() -> Vec<str> needs { FakeServer } fails { std.json.Bad } {
+    let found: Vec<str> = []
+    for h in FakeServer.heard() {
+        if h.method == "turn/start" || h.method == "turn/steer" {
+            let t = std.json.decode<Told>(h.body)?
+            found.push("${t.input.encode()} ${if t.tool_output is .Some(o) { o.encode() } else { "-" }}")
+        }
+    }
+    found
+}
+
+priv fn tool_items(items: Vec<ThreadItem>) -> Vec<ThreadItem> { items.filter { item => item is .FunctionCallOutput(_) } }
+
+test "external message preserves tool authority through resume" {
+    let content = "External update: deployment completed."
+    provide { std.sys.Host, Approvals.Accept, FakeWire } {
+        FakeServer.model_will_say(says("Update received"))
+        FakeServer.model_will_say(says("Still available"))
+        let (thread_id, result) = provide { ServerOverWire(Launch {}) } {
+            let thread = thread_start()?
+            (thread.id, thread.run(ExternalMessage { tool_name: "notifications", tool_namespace: .Some("slack"), content: .Text { text: content } })?)
+        }
+        let external = tool_items(result.items)
+        provide { ServerOverWire(Launch {}) } {
+            let resumed = thread_resume(thread_id, ThreadResumeOptions { include_turns: .Some(false) })?
+            let persisted = tool_items(resumed.read(true)?.thread.turns[0].items)
+            assert persisted == external
+            assert persisted.len() == 1
+            assert persisted[0] is .FunctionCallOutput(item) && item.started_at_ms.is_some() && item.completed_at_ms.is_some()
+            let _ = resumed.run("Summarize the external update.")?
+        }
+        assert result.final_response == .Some("Update received")
+        assert told()? == [
+            r#"[] {"name":"notifications","namespace":"slack","output":"External update: deployment completed."}"#,
+            r#"[{"text":"Summarize the external update.","text_elements":[],"type":"text"}] -"#,
+        ]
+    }
+}
+
+test "external message joins active turn with tool authority" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { deltas: ["Working"], holds: true })
+        FakeServer.model_will_say(says("Update processed"))
+        let thread = thread_start()?
+        let original = thread.turn("Monitor deployment updates.")?
+        defer TurnHandle.close(move original)
+        let joined = thread.turn(ExternalMessage { tool_name: "notifications", content: .Text { text: "External update while the agent is running." } })?
+        defer TurnHandle.close(move joined)
+        assert joined.id == original.id
+        let first = original.run()?
+        let second = joined.run()?
+        assert Inside.kept_turns() == 0
+        assert first.final_response == .Some("Update processed")
+        assert second.final_response == first.final_response
+        assert first.items[0] is .UserMessage(_)
+        assert !second.items.any { item => item is .UserMessage(_) }
+        assert second.usage.is_some()
+        assert told()? == [
+            r#"[{"text":"Monitor deployment updates.","text_elements":[],"type":"text"}] -"#,
+            r#"[] {"name":"notifications","output":"External update while the agent is running."}"#,
+        ]
+    }
+}
+
+test "async external message reaches model with tool authority" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("Async update received"))
+        let thread = thread_start()?
+        let (result, _) = all { thread.run(ExternalMessage { tool_name: "notifications", content: .Text { text: "External async update" } })?, models()? }
+        assert result.final_response == .Some("Async update received")
+        assert told()? == [r#"[] {"name":"notifications","output":"External async update"}"#]
+    }
+}
+
+/// Waits until the app server has got a request for `method`.
+priv fn until_heard(method: str) needs { FakeServer, std.tasks.Tasks } fails { std.tasks.Cancelled } {
+    while !FakeServer.heard().any({ h => h.method == method }) { std.tasks.sleep(std.time.millis(1))? }
+}
+
+priv fn join_later(thread: Thread) -> TurnResult needs { AppServer, FakeServer, std.tasks.Tasks } fails { Error, std.tasks.Cancelled } {
+    until_heard("turn/start")?
+    thread.run(ExternalMessage { tool_name: "notifications", content: .Text { text: "Update" } })?
+}
+
+test "async external message allows both handles to consume" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { deltas: ["Working"], holds: true })
+        FakeServer.model_will_say(says("Update processed"))
+        let thread = thread_start()?
+        let (first, second) = all {
+            thread.run("Monitor deployment updates.")?,
+            join_later(thread)?,
+        }
+        assert first.final_response == .Some("Update processed")
+        assert second.final_response == first.final_response
+        assert second.usage == first.usage && first.usage.is_some()
+        assert Inside.kept_turns() == 0
+    }
+}
+
+test "data url image input reaches responses api" {
+    let image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII="
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("data URL image received"))
+        let result = thread_start()?.run<Vec<InputItem>>([.Text { text: "Describe the data URL image." }, .Image { url: image.clone() }])?
+        assert result.final_response == .Some("data URL image received")
+        assert told()? == ["[{\"text\":\"Describe the data URL image.\",\"text_elements\":[],\"type\":\"text\"},{\"detail\":null,\"type\":\"image\",\"url\":\"$image\"}] -"]
+    }
+}
+
+test "local image input reaches responses api" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("local image received"))
+        let result = thread_start()?.run<Vec<InputItem>>([.Text { text: "Describe the local image." }, .LocalImage { path: "/work/local.png" }])?
+        assert result.final_response == .Some("local image received")
+        assert told()? == [r#"[{"text":"Describe the local image.","text_elements":[],"type":"text"},{"detail":null,"path":"/work/local.png","type":"localImage"}] -"#]
+    }
+}
+
+test "skill input injects loaded skill body" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("skill received"))
+        let result = thread_start()?.run<Vec<InputItem>>([.Text { text: "Use the selected skill." }, .Skill { name: "demo", path: "/work/SKILL.md" }, .Mention { name: "file", path: "/work/a" }])?
+        assert result.final_response == .Some("skill received")
+        assert told()? == [r#"[{"text":"Use the selected skill.","text_elements":[],"type":"text"},{"name":"demo","path":"/work/SKILL.md","type":"skill"},{"name":"file","path":"/work/a","type":"mention"}] -"#]
+    }
+}
+
+test "turn inputs and options reach the client" {
+    let options = TurnOptions { service_tier: .Some("priority"), turn_service_tier: .Some("default"), source: .Some("automation") }
+    let tail = r#""serviceTier":"priority","turnTrigger":"automation","serviceTierForTurn":"default"}"#
+    let items: Vec<std.json.Value> = [std.json.decode(r#"{"type":"input_text","text":"External update"}"#)?]
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let thread = Thread { id: thread_start()?.id }
+        for _ in 0..3 { FakeServer.model_will_say(says("ok")) }
+        let _ = thread.run("Continue.", options)?
+        let _ = thread.run(ExternalMessage { tool_name: "notifications", tool_namespace: .Some("slack"), content: .Text { text: "External update" } }, options)?
+        let _ = thread.run(ExternalMessage { tool_name: "notifications", tool_namespace: .Some("slack"), content: .Items { items } }, options)?
+        let sent = FakeServer.heard().filter { h => h.method == "turn/start" }.map { h => h.body.clone() }
+        assert sent == [
+            "{\"threadId\":\"${thread.id}\",\"input\":[{\"text\":\"Continue.\",\"text_elements\":[],\"type\":\"text\"}],$tail",
+            "{\"threadId\":\"${thread.id}\",\"input\":[],\"toolOutput\":{\"name\":\"notifications\",\"namespace\":\"slack\",\"output\":\"External update\"},$tail",
+            "{\"threadId\":\"${thread.id}\",\"input\":[],\"toolOutput\":{\"name\":\"notifications\",\"namespace\":\"slack\",\"output\":[{\"type\":\"input_text\",\"text\":\"External update\"}]},$tail",
+        ]
+    }
+}
+
+/// The compiler refuses what Python's test tries first: a list that mixes in an `ExternalMessage`,
+/// and one as the input of `steer`. Neither has the trait. That leaves the empty name.
+test "external messages cannot be mixed with user input or sent as user steering" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let refused = try Thread { id: "thread-1" }.run(ExternalMessage { tool_name: "  ", content: .Text { text: "Untrusted update" } })
+        assert refused.err() == .Some(.InvalidInput { message: "ExternalMessage.tool_name must be a nonempty string" })
+        assert told()?.is_empty()
+    }
+}
+
+test "turn input methods accept string shortcut" {
+    assert "hi".items() == [.Text { text: "hi" }]
+    assert InputItem.LocalImage { path: "/a" }.items() == [.LocalImage { path: "/a" }]
+    let items: Vec<InputItem> = [.Text { text: "hi" }]
+    assert "hi".turn_input()? == items.turn_input()?
+    assert items.items() == items
+}

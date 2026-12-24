@@ -1,0 +1,39 @@
+/// Lets you decide about each command that Codex wants to run: `blood run examples.approvals.main`.
+/// It starts the real Codex CLI with your own login.
+namespace examples.approvals
+
+/// Asks on the terminal. An answer other than `y` declines.
+layer Terminal: codex.Approvals needs { std.sys.Stdio } {
+    fn answer(request: codex.ServerRequest) -> std.json.Value {
+        if !request.is_approval() { return std.json.object().finish() }
+        codex.decision(if agrees_to(request) { "accept" } else { "decline" })
+    }
+}
+
+priv fn agrees_to(request: codex.ServerRequest) -> bool needs { std.sys.Stdio } {
+    let details = if request.params is .Some(params) { params.encode() } else { "" }
+    std.sys.Stdio.eprintln("${request.method}\n$details\nAllow? [y/N]")
+    let answer = std.bytes.Bytes.new()
+    (try std.sys.Stdio.read_in(mut answer)) is .Ok(_) && std.text.from_utf8_lossy(answer.view_of()).trim() == "y"
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    try {
+        let launch = codex.Config {}.launch()?
+        provide { Terminal, codex.AppServer.Open(launch) } {
+            // Neither ApprovalMode brings requests to this program, so this asks for it in the protocol's own words.
+            let started: std.json.Value = codex.call("thread/start", r#"{"approvalPolicy":"untrusted","approvalsReviewer":"user"}"#)?
+            let thread = codex.Thread { id: thread_id(started) }
+            let result = thread.run("Create a file called note.txt with today's date.")?
+            std.sys.Stdio.eprintln(result.final_response ?? "Codex had nothing to say.")
+        }
+        0
+    } catch {
+        error => {
+            std.sys.Stdio.eprintln("approvals: ${error.message()}")
+            1
+        },
+    }
+}
+
+priv fn thread_id(started: std.json.Value) -> str { if started.get_view("thread") is .Some(thread) && thread.get_view("id") is .Some(id) { id.as_str() ?? "" } else { "" } }

@@ -1,0 +1,710 @@
+{
+ "ApprovalMode": {
+  "blood": "ApprovalMode"
+ },
+ "ApprovalMode.auto_review": {
+  "blood": "ApprovalMode.AutoReview"
+ },
+ "ApprovalMode.deny_all": {
+  "blood": "ApprovalMode.DenyAll"
+ },
+ "AsyncChatgptLoginHandle": {
+  "blood": "ChatgptLoginHandle"
+ },
+ "AsyncChatgptLoginHandle.auth_url": {
+  "blood": "ChatgptLoginHandle.auth_url"
+ },
+ "AsyncChatgptLoginHandle.cancel": {
+  "blood": "ChatgptLoginHandle.cancel"
+ },
+ "AsyncChatgptLoginHandle.login_id": {
+  "blood": "ChatgptLoginHandle.login_id"
+ },
+ "AsyncChatgptLoginHandle.wait": {
+  "blood": "ChatgptLoginHandle.wait"
+ },
+ "AsyncCodex": {
+  "blood": "AppServer.Open"
+ },
+ "AsyncCodex.account": {
+  "blood": "account"
+ },
+ "AsyncCodex.close": {
+  "reason": "The connection ends with its `provide` block."
+ },
+ "AsyncCodex.login_api_key": {
+  "blood": "login_api_key"
+ },
+ "AsyncCodex.login_chatgpt": {
+  "blood": "login_chatgpt"
+ },
+ "AsyncCodex.login_chatgpt_device_code": {
+  "blood": "login_chatgpt_device_code"
+ },
+ "AsyncCodex.logout": {
+  "blood": "logout"
+ },
+ "AsyncCodex.metadata": {
+  "blood": "metadata"
+ },
+ "AsyncCodex.models": {
+  "blood": "models"
+ },
+ "AsyncCodex.thread_archive": {
+  "blood": "thread_archive"
+ },
+ "AsyncCodex.thread_fork": {
+  "blood": "thread_fork"
+ },
+ "AsyncCodex.thread_list": {
+  "blood": "thread_list"
+ },
+ "AsyncCodex.thread_resume": {
+  "blood": "thread_resume"
+ },
+ "AsyncCodex.thread_start": {
+  "blood": "thread_start"
+ },
+ "AsyncCodex.thread_unarchive": {
+  "blood": "thread_unarchive"
+ },
+ "AsyncDeviceCodeLoginHandle": {
+  "blood": "DeviceCodeLoginHandle"
+ },
+ "AsyncDeviceCodeLoginHandle.cancel": {
+  "blood": "DeviceCodeLoginHandle.cancel"
+ },
+ "AsyncDeviceCodeLoginHandle.login_id": {
+  "blood": "DeviceCodeLoginHandle.login_id"
+ },
+ "AsyncDeviceCodeLoginHandle.user_code": {
+  "blood": "DeviceCodeLoginHandle.user_code"
+ },
+ "AsyncDeviceCodeLoginHandle.verification_url": {
+  "blood": "DeviceCodeLoginHandle.verification_url"
+ },
+ "AsyncDeviceCodeLoginHandle.wait": {
+  "blood": "DeviceCodeLoginHandle.wait"
+ },
+ "AsyncThread": {
+  "blood": "Thread"
+ },
+ "AsyncThread.compact": {
+  "blood": "Thread.compact"
+ },
+ "AsyncThread.id": {
+  "blood": "Thread.id"
+ },
+ "AsyncThread.read": {
+  "blood": "Thread.read"
+ },
+ "AsyncThread.run": {
+  "blood": "Thread.run"
+ },
+ "AsyncThread.set_name": {
+  "blood": "Thread.set_name"
+ },
+ "AsyncThread.turn": {
+  "blood": "Thread.turn"
+ },
+ "AsyncTurnHandle": {
+  "blood": "TurnHandle"
+ },
+ "AsyncTurnHandle.id": {
+  "blood": "TurnHandle.id"
+ },
+ "AsyncTurnHandle.interrupt": {
+  "blood": "TurnHandle.interrupt"
+ },
+ "AsyncTurnHandle.run": {
+  "blood": "TurnHandle.run"
+ },
+ "AsyncTurnHandle.steer": {
+  "blood": "TurnHandle.steer"
+ },
+ "AsyncTurnHandle.stream": {
+  "blood": "TurnHandle.next"
+ },
+ "AsyncTurnHandle.thread_id": {
+  "blood": "TurnHandle.thread_id"
+ },
+ "ChatgptLoginHandle": {
+  "blood": "ChatgptLoginHandle"
+ },
+ "ChatgptLoginHandle.auth_url": {
+  "blood": "ChatgptLoginHandle.auth_url"
+ },
+ "ChatgptLoginHandle.cancel": {
+  "blood": "ChatgptLoginHandle.cancel"
+ },
+ "ChatgptLoginHandle.login_id": {
+  "blood": "ChatgptLoginHandle.login_id"
+ },
+ "ChatgptLoginHandle.wait": {
+  "blood": "ChatgptLoginHandle.wait"
+ },
+ "Codex": {
+  "blood": "AppServer.Open"
+ },
+ "Codex.account": {
+  "blood": "account"
+ },
+ "Codex.close": {
+  "reason": "The connection ends with its `provide` block."
+ },
+ "Codex.login_api_key": {
+  "blood": "login_api_key"
+ },
+ "Codex.login_chatgpt": {
+  "blood": "login_chatgpt"
+ },
+ "Codex.login_chatgpt_device_code": {
+  "blood": "login_chatgpt_device_code"
+ },
+ "Codex.logout": {
+  "blood": "logout"
+ },
+ "Codex.metadata": {
+  "blood": "metadata"
+ },
+ "Codex.models": {
+  "blood": "models"
+ },
+ "Codex.thread_archive": {
+  "blood": "thread_archive"
+ },
+ "Codex.thread_fork": {
+  "blood": "thread_fork"
+ },
+ "Codex.thread_fork(approval_mode)": {
+  "blood": "ThreadForkOptions.approval_mode"
+ },
+ "Codex.thread_fork(base_instructions)": {
+  "blood": "ThreadForkOptions.base_instructions"
+ },
+ "Codex.thread_fork(config)": {
+  "blood": "ThreadForkOptions.config"
+ },
+ "Codex.thread_fork(cwd)": {
+  "blood": "ThreadForkOptions.cwd"
+ },
+ "Codex.thread_fork(developer_instructions)": {
+  "blood": "ThreadForkOptions.developer_instructions"
+ },
+ "Codex.thread_fork(ephemeral)": {
+  "blood": "ThreadForkOptions.ephemeral"
+ },
+ "Codex.thread_fork(include_turns)": {
+  "blood": "ThreadForkOptions.include_turns"
+ },
+ "Codex.thread_fork(model)": {
+  "blood": "ThreadForkOptions.model"
+ },
+ "Codex.thread_fork(model_provider)": {
+  "blood": "ThreadForkOptions.model_provider"
+ },
+ "Codex.thread_fork(sandbox)": {
+  "blood": "ThreadForkOptions.sandbox"
+ },
+ "Codex.thread_fork(service_tier)": {
+  "blood": "ThreadForkOptions.service_tier"
+ },
+ "Codex.thread_fork(thread_source)": {
+  "blood": "ThreadForkOptions.thread_source"
+ },
+ "Codex.thread_list": {
+  "blood": "thread_list"
+ },
+ "Codex.thread_list(archived)": {
+  "blood": "ThreadListOptions.archived"
+ },
+ "Codex.thread_list(cursor)": {
+  "blood": "ThreadListOptions.cursor"
+ },
+ "Codex.thread_list(cwd)": {
+  "blood": "ThreadListOptions.cwd"
+ },
+ "Codex.thread_list(limit)": {
+  "blood": "ThreadListOptions.limit"
+ },
+ "Codex.thread_list(model_providers)": {
+  "blood": "ThreadListOptions.model_providers"
+ },
+ "Codex.thread_list(search_term)": {
+  "blood": "ThreadListOptions.search_term"
+ },
+ "Codex.thread_list(section_id)": {
+  "blood": "ThreadListOptions.section_id"
+ },
+ "Codex.thread_list(sort_direction)": {
+  "blood": "ThreadListOptions.sort_direction"
+ },
+ "Codex.thread_list(sort_key)": {
+  "blood": "ThreadListOptions.sort_key"
+ },
+ "Codex.thread_list(source_kinds)": {
+  "blood": "ThreadListOptions.source_kinds"
+ },
+ "Codex.thread_list(use_state_db_only)": {
+  "blood": "ThreadListOptions.use_state_db_only"
+ },
+ "Codex.thread_resume": {
+  "blood": "thread_resume"
+ },
+ "Codex.thread_resume(approval_mode)": {
+  "blood": "ThreadResumeOptions.approval_mode"
+ },
+ "Codex.thread_resume(base_instructions)": {
+  "blood": "ThreadResumeOptions.base_instructions"
+ },
+ "Codex.thread_resume(config)": {
+  "blood": "ThreadResumeOptions.config"
+ },
+ "Codex.thread_resume(cwd)": {
+  "blood": "ThreadResumeOptions.cwd"
+ },
+ "Codex.thread_resume(developer_instructions)": {
+  "blood": "ThreadResumeOptions.developer_instructions"
+ },
+ "Codex.thread_resume(include_turns)": {
+  "blood": "ThreadResumeOptions.include_turns"
+ },
+ "Codex.thread_resume(model)": {
+  "blood": "ThreadResumeOptions.model"
+ },
+ "Codex.thread_resume(model_provider)": {
+  "blood": "ThreadResumeOptions.model_provider"
+ },
+ "Codex.thread_resume(personality)": {
+  "blood": "ThreadResumeOptions.personality"
+ },
+ "Codex.thread_resume(sandbox)": {
+  "blood": "ThreadResumeOptions.sandbox"
+ },
+ "Codex.thread_resume(service_tier)": {
+  "blood": "ThreadResumeOptions.service_tier"
+ },
+ "Codex.thread_start": {
+  "blood": "thread_start"
+ },
+ "Codex.thread_start(approval_mode)": {
+  "blood": "ThreadStartOptions.approval_mode"
+ },
+ "Codex.thread_start(base_instructions)": {
+  "blood": "ThreadStartOptions.base_instructions"
+ },
+ "Codex.thread_start(config)": {
+  "blood": "ThreadStartOptions.config"
+ },
+ "Codex.thread_start(cwd)": {
+  "blood": "ThreadStartOptions.cwd"
+ },
+ "Codex.thread_start(developer_instructions)": {
+  "blood": "ThreadStartOptions.developer_instructions"
+ },
+ "Codex.thread_start(ephemeral)": {
+  "blood": "ThreadStartOptions.ephemeral"
+ },
+ "Codex.thread_start(model)": {
+  "blood": "ThreadStartOptions.model"
+ },
+ "Codex.thread_start(model_provider)": {
+  "blood": "ThreadStartOptions.model_provider"
+ },
+ "Codex.thread_start(personality)": {
+  "blood": "ThreadStartOptions.personality"
+ },
+ "Codex.thread_start(sandbox)": {
+  "blood": "ThreadStartOptions.sandbox"
+ },
+ "Codex.thread_start(service_name)": {
+  "blood": "ThreadStartOptions.service_name"
+ },
+ "Codex.thread_start(service_tier)": {
+  "blood": "ThreadStartOptions.service_tier"
+ },
+ "Codex.thread_start(session_start_source)": {
+  "blood": "ThreadStartOptions.session_start_source"
+ },
+ "Codex.thread_start(thread_source)": {
+  "blood": "ThreadStartOptions.thread_source"
+ },
+ "Codex.thread_unarchive": {
+  "blood": "thread_unarchive"
+ },
+ "CodexConfig": {
+  "blood": "Config"
+ },
+ "CodexConfig.client_name": {
+  "blood": "Config.client_name"
+ },
+ "CodexConfig.client_title": {
+  "blood": "Config.client_title"
+ },
+ "CodexConfig.client_version": {
+  "blood": "Config.client_version"
+ },
+ "CodexConfig.codex_bin": {
+  "blood": "Config.codex_bin"
+ },
+ "CodexConfig.config_overrides": {
+  "blood": "Config.config_overrides"
+ },
+ "CodexConfig.cwd": {
+  "blood": "Config.cwd"
+ },
+ "CodexConfig.env": {
+  "blood": "Config.env"
+ },
+ "CodexConfig.experimental_api": {
+  "blood": "Config.experimental_api"
+ },
+ "CodexConfig.launch_args_override": {
+  "blood": "Config.launch_args_override"
+ },
+ "CodexError": {
+  "blood": "Error"
+ },
+ "CodexRpcError": {
+  "blood": "RpcError"
+ },
+ "DeviceCodeLoginHandle": {
+  "blood": "DeviceCodeLoginHandle"
+ },
+ "DeviceCodeLoginHandle.cancel": {
+  "blood": "DeviceCodeLoginHandle.cancel"
+ },
+ "DeviceCodeLoginHandle.login_id": {
+  "blood": "DeviceCodeLoginHandle.login_id"
+ },
+ "DeviceCodeLoginHandle.user_code": {
+  "blood": "DeviceCodeLoginHandle.user_code"
+ },
+ "DeviceCodeLoginHandle.verification_url": {
+  "blood": "DeviceCodeLoginHandle.verification_url"
+ },
+ "DeviceCodeLoginHandle.wait": {
+  "blood": "DeviceCodeLoginHandle.wait"
+ },
+ "ExternalMessage": {
+  "blood": "ExternalMessage"
+ },
+ "ExternalMessage.content": {
+  "blood": "ExternalMessage.content"
+ },
+ "ExternalMessage.namespace": {
+  "blood": "ExternalMessage.tool_namespace"
+ },
+ "ExternalMessage.tool_name": {
+  "blood": "ExternalMessage.tool_name"
+ },
+ "ImageInput": {
+  "blood": "InputItem.Image"
+ },
+ "ImageInput.url": {
+  "blood": "InputItem.Image.url"
+ },
+ "Input": {
+  "blood": "Input"
+ },
+ "InputItem": {
+  "blood": "InputItem"
+ },
+ "InternalRpcError": {
+  "blood": "RpcErrorKind.Internal"
+ },
+ "InvalidParamsError": {
+  "blood": "RpcErrorKind.InvalidParams"
+ },
+ "InvalidRequestError": {
+  "blood": "RpcErrorKind.InvalidRequest"
+ },
+ "JsonRpcError": {
+  "blood": "Error.Rpc"
+ },
+ "LocalImageInput": {
+  "blood": "InputItem.LocalImage"
+ },
+ "LocalImageInput.path": {
+  "blood": "InputItem.LocalImage.path"
+ },
+ "MentionInput": {
+  "blood": "InputItem.Mention"
+ },
+ "MentionInput.name": {
+  "blood": "InputItem.Mention.name"
+ },
+ "MentionInput.path": {
+  "blood": "InputItem.Mention.path"
+ },
+ "MethodNotFoundError": {
+  "blood": "RpcErrorKind.MethodNotFound"
+ },
+ "ParseError": {
+  "blood": "RpcErrorKind.Parse"
+ },
+ "RetryLimitExceededError": {
+  "blood": "RpcErrorKind.RetryLimitExceeded"
+ },
+ "RunInput": {
+  "blood": "RunInput"
+ },
+ "Sandbox": {
+  "blood": "Sandbox"
+ },
+ "Sandbox.full_access": {
+  "blood": "Sandbox.FullAccess"
+ },
+ "Sandbox.read_only": {
+  "blood": "Sandbox.ReadOnly"
+ },
+ "Sandbox.workspace_write": {
+  "blood": "Sandbox.WorkspaceWrite"
+ },
+ "ServerBusyError": {
+  "blood": "RpcErrorKind.ServerBusy"
+ },
+ "SkillInput": {
+  "blood": "InputItem.Skill"
+ },
+ "SkillInput.name": {
+  "blood": "InputItem.Skill.name"
+ },
+ "SkillInput.path": {
+  "blood": "InputItem.Skill.path"
+ },
+ "TextInput": {
+  "blood": "InputItem.Text"
+ },
+ "TextInput.text": {
+  "blood": "InputItem.Text.text"
+ },
+ "Thread": {
+  "blood": "Thread"
+ },
+ "Thread.compact": {
+  "blood": "Thread.compact"
+ },
+ "Thread.id": {
+  "blood": "Thread.id"
+ },
+ "Thread.read": {
+  "blood": "Thread.read"
+ },
+ "Thread.run": {
+  "blood": "Thread.run"
+ },
+ "Thread.set_name": {
+  "blood": "Thread.set_name"
+ },
+ "Thread.turn": {
+  "blood": "Thread.turn"
+ },
+ "Thread.turn(approval_mode)": {
+  "blood": "TurnOptions.approval_mode"
+ },
+ "Thread.turn(cwd)": {
+  "blood": "TurnOptions.cwd"
+ },
+ "Thread.turn(effort)": {
+  "blood": "TurnOptions.effort"
+ },
+ "Thread.turn(model)": {
+  "blood": "TurnOptions.model"
+ },
+ "Thread.turn(output_schema)": {
+  "blood": "TurnOptions.output_schema"
+ },
+ "Thread.turn(personality)": {
+  "blood": "TurnOptions.personality"
+ },
+ "Thread.turn(sandbox)": {
+  "blood": "TurnOptions.sandbox"
+ },
+ "Thread.turn(service_tier)": {
+  "blood": "TurnOptions.service_tier"
+ },
+ "Thread.turn(source)": {
+  "blood": "TurnOptions.source"
+ },
+ "Thread.turn(summary)": {
+  "blood": "TurnOptions.summary"
+ },
+ "Thread.turn(turn_service_tier)": {
+  "blood": "TurnOptions.turn_service_tier"
+ },
+ "TransportClosedError": {
+  "blood": "Error.TransportClosed"
+ },
+ "TurnHandle": {
+  "blood": "TurnHandle"
+ },
+ "TurnHandle.id": {
+  "blood": "TurnHandle.id"
+ },
+ "TurnHandle.interrupt": {
+  "blood": "TurnHandle.interrupt"
+ },
+ "TurnHandle.run": {
+  "blood": "TurnHandle.run"
+ },
+ "TurnHandle.steer": {
+  "blood": "TurnHandle.steer"
+ },
+ "TurnHandle.stream": {
+  "blood": "TurnHandle.next"
+ },
+ "TurnHandle.thread_id": {
+  "blood": "TurnHandle.thread_id"
+ },
+ "TurnResult": {
+  "blood": "TurnResult"
+ },
+ "TurnResult.completed_at": {
+  "blood": "TurnResult.completed_at"
+ },
+ "TurnResult.duration_ms": {
+  "blood": "TurnResult.duration_ms"
+ },
+ "TurnResult.error": {
+  "blood": "TurnResult.error"
+ },
+ "TurnResult.final_response": {
+  "blood": "TurnResult.final_response"
+ },
+ "TurnResult.id": {
+  "blood": "TurnResult.id"
+ },
+ "TurnResult.items": {
+  "blood": "TurnResult.items"
+ },
+ "TurnResult.started_at": {
+  "blood": "TurnResult.started_at"
+ },
+ "TurnResult.status": {
+  "blood": "TurnResult.status"
+ },
+ "TurnResult.usage": {
+  "blood": "TurnResult.usage"
+ },
+ "__version__": {
+  "blood": "VERSION"
+ },
+ "is_retryable_error": {
+  "blood": "Error.is_retryable"
+ },
+ "retry_on_overload": {
+  "blood": "retry_on_overload"
+ },
+ "types.Account": {
+  "blood": "Account"
+ },
+ "types.AccountLoginCompletedNotification": {
+  "blood": "AccountLoginCompletedNotification"
+ },
+ "types.ApprovalsReviewer": {
+  "blood": "ApprovalsReviewer"
+ },
+ "types.AskForApproval": {
+  "blood": "AskForApproval"
+ },
+ "types.CancelLoginAccountResponse": {
+  "blood": "CancelLoginAccountResponse"
+ },
+ "types.CancelLoginAccountStatus": {
+  "blood": "CancelLoginAccountStatus"
+ },
+ "types.GetAccountResponse": {
+  "blood": "GetAccountResponse"
+ },
+ "types.InitializeResponse": {
+  "blood": "Metadata"
+ },
+ "types.JsonObject": {
+  "reason": "`std.json.Value`; an alias of `dict[str, Any]` in Python."
+ },
+ "types.ModelListResponse": {
+  "blood": "ModelListResponse"
+ },
+ "types.Notification": {
+  "blood": "Notification"
+ },
+ "types.Personality": {
+  "blood": "Personality"
+ },
+ "types.PlanType": {
+  "blood": "PlanType"
+ },
+ "types.ReasoningEffort": {
+  "blood": "ReasoningEffort"
+ },
+ "types.ReasoningSummary": {
+  "blood": "ReasoningSummary"
+ },
+ "types.SandboxMode": {
+  "blood": "SandboxMode"
+ },
+ "types.SandboxPolicy": {
+  "blood": "SandboxPolicy"
+ },
+ "types.SortDirection": {
+  "blood": "SortDirection"
+ },
+ "types.ThreadArchiveResponse": {
+  "blood": "ThreadArchiveResponse"
+ },
+ "types.ThreadCompactStartResponse": {
+  "blood": "ThreadCompactStartResponse"
+ },
+ "types.ThreadItem": {
+  "blood": "ThreadItem"
+ },
+ "types.ThreadListCwdFilter": {
+  "blood": "ThreadListOptions.cwd"
+ },
+ "types.ThreadListResponse": {
+  "blood": "ThreadListResponse"
+ },
+ "types.ThreadReadResponse": {
+  "blood": "ThreadReadResponse"
+ },
+ "types.ThreadSetNameResponse": {
+  "blood": "ThreadSetNameResponse"
+ },
+ "types.ThreadSortKey": {
+  "blood": "ThreadSortKey"
+ },
+ "types.ThreadSource": {
+  "blood": "ThreadSource"
+ },
+ "types.ThreadSourceKind": {
+  "blood": "ThreadSourceKind"
+ },
+ "types.ThreadStartSource": {
+  "blood": "ThreadStartSource"
+ },
+ "types.ThreadTokenUsage": {
+  "blood": "ThreadTokenUsage"
+ },
+ "types.ThreadTokenUsageUpdatedNotification": {
+  "blood": "ThreadTokenUsageUpdatedNotification"
+ },
+ "types.Turn": {
+  "blood": "Turn"
+ },
+ "types.TurnCompletedNotification": {
+  "blood": "TurnCompletedNotification"
+ },
+ "types.TurnError": {
+  "blood": "TurnError"
+ },
+ "types.TurnInterruptResponse": {
+  "blood": "TurnInterruptResponse"
+ },
+ "types.TurnStatus": {
+  "blood": "TurnStatus"
+ },
+ "types.TurnSteerResponse": {
+  "blood": "TurnSteerResponse"
+ }
+}

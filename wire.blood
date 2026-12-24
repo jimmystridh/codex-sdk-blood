@@ -1,0 +1,111 @@
+namespace codex
+
+/// What a wait for the app server's output ended with.
+@derive(Copy, Eq, Show)
+priv enum Received { Bytes, Nothing, Closed }
+
+/// The two byte streams between this program and one app server.
+priv shareable service Wire {
+    /// Hands over as many of `bytes` as fit right now and says how many. Never waits.
+    fn write(bytes: [u8]) -> u64 fails { Error };
+    /// Waits up to `wait_ns` for output and appends it to `into`.
+    fn read(mut into: std.bytes.Bytes, wait_ns: u64) -> Received fails { Error };
+    /// The last lines that the app server logged.
+    fn log_tail() -> str;
+    /// Once the server handles credentials, even later diagnostics may contain them.
+    fn hide_log();
+}
+
+/// A running app server.
+priv linear struct Child {
+    io: std.sys.IoChild,
+    log: std.bytes.Bytes,
+    log_hidden: bool = false,
+}
+
+priv layer ChildWire(child: std.sync.Mutex<Child>): Wire {
+    fn write(bytes: [u8]) -> u64 fails { Error } { child.with(|mut c: Child| -> u64 { write_to_child(mut c, bytes)? }) }
+    fn read(mut into: std.bytes.Bytes, wait_ns: u64) -> Received fails { Error } { child.with(|mut c: Child| -> Received { read_from_child(mut c, mut into, wait_ns)? }) }
+    fn log_tail() -> str { logged_by(child) }
+    fn hide_log() {
+        child.with(|mut c: Child| -> () {
+            c.log_hidden = true
+            c.log.clear()
+        })
+    }
+}
+
+priv fn logged_by(child: std.sync.Mutex<Child>) -> str { child.with(|mut c: Child| -> str { c.log_tail() }) }
+
+priv fn Child.log_tail(c: Child) -> str { if c.log_hidden { HIDDEN } else { last_lines(c.log) } }
+
+priv fn start_child(launch: Launch) -> Child needs { std.sys.Process } fails { Error } {
+    let command = std.sys.command(launch.program)
+    for a in launch.args { std.sys.arg(mut command, a) }
+    if !launch.cwd.is_empty() { std.sys.in_dir(mut command, launch.cwd) }
+    command.env = .Some(launch.env.clone())
+    let options = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true }
+    let io = std.sys.spawn_io(command, options) catch {
+        std.sys.IoError { kind, .. } => fail .TransportClosed { message: "Codex could not be started: ${launch.program} ($kind)" },
+    }
+    Child { io, log: std.bytes.Bytes.new() }
+}
+
+priv const SIGTERM: i32 = 15
+priv const PATIENCE_NS: u64 = 2_000_000_000
+
+/// Asks the app server to stop, and stops it for good if it hasn't within two seconds.
+priv fn stop_child(move c: Child) needs { std.sys.Process } {
+    let Child { io, log: _ } = move c
+    io.close_stdin()
+    let _ = leaves_when_asked(mut io)
+    std.sys.IoChild.abort(move io)
+}
+
+priv fn leaves_when_asked(mut io: std.sys.IoChild) -> bool needs { std.sys.Process } {
+    try {
+        if io.pid() != 0 { std.sys.Process.kill(io.pid().to_u64(), SIGTERM)? }
+        let _ = io.wait_within(PATIENCE_NS)?
+        true
+    } catch { std.sys.IoError { .. } | std.os.Errno { .. } => false }
+}
+
+priv fn write_to_child(mut c: Child, bytes: [u8]) -> u64 fails { Error } {
+    try { c.io.write_some(bytes)? } catch {
+        std.sys.IoError { kind: .WouldBlock, .. } => 0,
+        std.sys.IoError { kind, .. } => fail .TransportClosed { message: "Codex process stopped reading ($kind). stderr_tail=${c.log_tail()}" },
+    }
+}
+
+/// Takes the log along with the output, so that neither pipe can fill up while the other is read.
+priv fn read_from_child(mut c: Child, mut into: std.bytes.Bytes, wait_ns: u64) -> Received fails { Error } {
+    let got: Received = try {
+        if c.io.read_stdout_within(mut into, wait_ns)? == 0 { .Closed } else { .Bytes }
+    } catch {
+        std.sys.IoError { kind: .TimedOut, .. } => .Nothing,
+        e => if e.is_interrupted() { .Nothing } else { fail .TransportClosed { message: "Codex output could not be read (${e.kind})" } },
+    }
+    take_log(mut c, if got is .Closed { LAST_WORDS_NS } else { 0 })
+    got
+}
+
+/// How long to wait for the rest of the log after the output has ended.
+priv const LAST_WORDS_NS: u64 = 200_000_000
+priv const MOST_LOG_BYTES: u64 = 65_536
+
+priv fn take_log(mut c: Child, wait_ns: u64) {
+    while (try c.io.read_stderr_within(mut c.log, wait_ns)) is .Ok(count) && count > 0 {
+        if c.log_hidden { c.log.clear() } else if c.log.len() > MOST_LOG_BYTES * 2 { c.log.consume(c.log.len() - MOST_LOG_BYTES) }
+    }
+}
+
+priv const LAST_LINES: u64 = 40
+priv const LAST_LINES_BYTES: u64 = 2_000
+
+/// The last lines of `log`, cut to a length that fits in an error message.
+priv fn last_lines(log: std.bytes.Bytes) -> str {
+    let lines = std.text.from_utf8_lossy(log.view_of()).trim().lines()
+    let from = if lines.len() > LAST_LINES { lines.len() - LAST_LINES } else { 0 }
+    let tail = std.text.join(lines.slice(from, lines.len()), "\n")
+    tail[0..tail.floor_char_boundary(std.num.min(tail.len(), LAST_LINES_BYTES))].clone()
+}

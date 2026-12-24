@@ -1,0 +1,149 @@
+namespace codex
+
+priv fn rest_of(mut turn: TurnHandle) -> Vec<Notification> needs { AppServer } fails { Error } {
+    let events: Vec<Notification> = []
+    while turn.next()? is .Some(event) { events.push(event.clone()) }
+    events
+}
+
+priv fn deltas_in(events: Vec<Notification>) -> Vec<str> {
+    let deltas: Vec<str> = []
+    for e in events { if e.payload is .AgentMessageDelta(update) { deltas.push(update.delta.clone()) } }
+    deltas
+}
+
+priv fn messages_in(events: Vec<Notification>) -> Vec<str> {
+    let items: Vec<ThreadItem> = []
+    for e in events { if e.payload is .ItemCompleted(done) { items.push(done.item.clone()) } }
+    agent_texts(items)
+}
+
+priv fn statuses_in(events: Vec<Notification>) -> Vec<TurnStatus> {
+    let statuses: Vec<TurnStatus> = []
+    for e in events { if e.payload is .TurnCompleted(done) { statuses.push(done.turn.status.clone()) } }
+    statuses
+}
+
+/// The next bit of the agent's message. Empty if the turn ends first.
+priv fn next_delta(mut turn: TurnHandle) -> str needs { AppServer } fails { Error } {
+    while turn.next()? is .Some(event) { if event.payload is .AgentMessageDelta(update) { return update.delta.clone() } }
+    ""
+}
+
+priv fn stream_turn(prompt: str) -> Vec<Notification> needs { AppServer } fails { Error } {
+    let turn = thread_start()?.turn(prompt)?
+    defer TurnHandle.close(move turn)
+    rest_of(mut turn)?
+}
+
+test "sync stream routes text deltas and completion" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(streams(["he", "llo"]))
+        let events = stream_turn("stream please")?
+        assert deltas_in(events) == ["he", "llo"]
+        assert messages_in(events) == ["hello"]
+        assert statuses_in(events) == [.Completed]
+        assert asked_texts()? == ["stream please"]
+    }
+}
+
+test "turn run returns completed turn" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("turn complete"))
+        let turn = thread_start()?.turn("complete this turn")?
+        defer TurnHandle.close(move turn)
+        let completed = turn.run()?
+        assert completed.id == turn.id
+        assert completed.status == .Completed
+        assert agent_texts(completed.items) == ["turn complete"]
+        assert completed.final_response == .Some("turn complete")
+        assert completed.duration_ms == .Some(1_000)
+    }
+}
+
+test "async stream routes text deltas and completion" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(streams(["as", "ync"]))
+        let (events, _) = all { stream_turn("async stream please")?, models()? }
+        assert deltas_in(events) == ["as", "ync"]
+        assert messages_in(events) == ["async"]
+        assert statuses_in(events) == [.Completed]
+        assert asked_texts()? == ["async stream please"]
+    }
+}
+
+test "low level sync stream text uses real turn routing" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(streams(["fir", "st"]))
+        assert deltas_in(stream_turn("low-level sync")?) == ["fir", "st"]
+    }
+}
+
+test "low level async stream text allows parallel model list" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(streams(["one", "two", "three"]))
+        let turn = thread_start()?.turn("low-level async")?
+        defer TurnHandle.close(move turn)
+        assert next_delta(mut turn)? == "one"
+        let listed = with_timeout(std.time.seconds(5)) { models()? }
+        assert listed.data.is_empty()
+        assert deltas_in(rest_of(mut turn)?) == ["two", "three"]
+    }
+}
+
+test "interleaved sync turn streams route by turn id" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(streams(["one-", "done"]))
+        FakeServer.model_will_say(streams(["two-", "done"]))
+        let first = thread_start()?.turn("first")?
+        defer TurnHandle.close(move first)
+        let second = thread_start()?.turn("second")?
+        defer TurnHandle.close(move second)
+        assert next_delta(mut first)? == "one-"
+        assert next_delta(mut second)? == "two-"
+        assert next_delta(mut first)? == "done"
+        assert next_delta(mut second)? == "done"
+        assert messages_in(rest_of(mut first)?) == ["one-done"]
+        assert messages_in(rest_of(mut second)?) == ["two-done"]
+    }
+}
+
+test "interleaved async turn streams route by turn id" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(streams(["a", "-done"]))
+        FakeServer.model_will_say(streams(["b", "-done"]))
+        let (first, second) = all { stream_turn("async first")?, stream_turn("async second")? }
+        let found = [messages_in(first), messages_in(second)]
+        found.sort()
+        assert found == [["a-done"], ["b-done"]]
+        assert deltas_in(first).len() == 2 && deltas_in(second).len() == 2
+    }
+}
+
+test "turn steer adds follow up input" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { deltas: ["before steer"], holds: true })
+        FakeServer.model_will_say(says("after steer"))
+        let turn = thread_start()?.turn("Start a steerable turn.")?
+        defer TurnHandle.close(move turn)
+        let steered = turn.steer("Use this steering input.")?
+        let events = rest_of(mut turn)?
+        assert steered.turn_id == turn.id
+        assert messages_in(events) == ["before steer", "after steer"]
+        assert asked_texts()? == ["Start a steerable turn.", "Use this steering input."]
+        assert heard_texts("turn/steer", "expectedTurnId")? == [turn.id.clone()]
+    }
+}
+
+test "turn interrupt stops active turn and follow up runs" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { deltas: ["still ", "running"], holds: true })
+        FakeServer.model_will_say(says("after interrupt"))
+        let thread = thread_start()?
+        let interrupted = thread.turn("Start a long turn.")?
+        defer TurnHandle.close(move interrupted)
+        interrupted.interrupt()?
+        assert interrupted.run()?.status == .Interrupted
+        assert thread.run("Continue after the interrupt.")?.final_response == .Some("after interrupt")
+    }
+}

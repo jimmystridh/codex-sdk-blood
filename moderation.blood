@@ -1,0 +1,25 @@
+/// What a message's moderation says is only followed if this version understands all of it.
+namespace codex
+
+/// Counts a message as moderated if nobody can tell how it should be shown, as Python does.
+priv fn fail_safe(moderation: AgentMessageModeration) -> AgentMessageModeration {
+    let sure = if moderation.display is .Some(display) { is_understood(display) } else { true }
+    AgentMessageModeration { moderated: moderation.moderated || !sure, ..moderation.clone() }
+}
+
+priv fn is_understood(display: AgentMessageDisplay) -> bool {
+    match display {
+        .Show { value } => value.version == 1 && value.trusted_contacts is .Check | .Skip && is_known(value.annotation),
+        .Hide { value } => value.version == 1 && value.replacement is .WellbeingPromptHelpline(_),
+        .Block { value } => value.version == 1 && value.reason is .Protection(_) | .Cyber(_),
+        .Unrecognized { .. } => false,
+    }
+}
+
+priv fn is_known(annotation: Option<AnswerAnnotation>) -> bool {
+    match annotation {
+        .None => true,
+        .Some(.WellbeingHelpline(helpline)) => helpline.subject is .Answer | .Prompt,
+        .Some(_) => false,
+    }
+}

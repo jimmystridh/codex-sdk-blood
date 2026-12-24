@@ -1,0 +1,7 @@
+codex (Blood)
+
+This is a port of the OpenAI Codex Python SDK (sdk/python in https://github.com/openai/codex).
+The code, the protocol models and the tests are derived from it and were changed for Blood.
+
+OpenAI Codex
+Copyright 2025 OpenAI

@@ -1,0 +1,160 @@
+namespace codex
+
+/// The approval policy that the app server has on record for a thread.
+priv fn stored_policy(thread_id: str) -> str needs { AppServer } fails { Error } {
+    text_at(call<std.json.Value>("thread/resume", "{\"threadId\":${std.json.encode(thread_id)}}")?, "approvalPolicy") ?? ""
+}
+
+test "thread resume inherits deny all approval mode" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("source seeded"))
+        let source = thread_start(ThreadStartOptions { approval_mode: .DenyAll })?
+        let result = source.run("seed the source rollout")?
+        let resumed = thread_resume(source.id)?
+        assert result.final_response == .Some("source seeded")
+        assert heard_texts("thread/resume", "approvalPolicy")? == [""]
+        assert stored_policy(resumed.id)? == "never"
+    }
+}
+
+test "thread fork inherits deny all approval mode" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("source seeded"))
+        let source = thread_start(ThreadStartOptions { approval_mode: .DenyAll })?
+        let result = source.run("seed the source rollout")?
+        let forked = thread_fork(source.id)?
+        assert result.final_response == .Some("source seeded")
+        assert forked.id != source.id
+        assert heard_texts("thread/fork", "approvalPolicy")? == [""]
+        assert stored_policy(forked.id)? == "never"
+    }
+}
+
+test "thread fork can override approval mode" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("source seeded"))
+        let source = thread_start(ThreadStartOptions { approval_mode: .DenyAll })?
+        let result = source.run("seed the source rollout")?
+        let forked = thread_fork(source.id, ThreadForkOptions { approval_mode: .Some(.AutoReview) })?
+        assert result.final_response == .Some("source seeded")
+        assert heard_texts("thread/fork", "approvalPolicy")? == ["on-request"]
+        assert heard_texts("thread/fork", "approvalsReviewer")? == ["auto_review"]
+        assert stored_policy(forked.id)? == "on-request"
+    }
+}
+
+test "turn approval mode persists until next turn" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("turn override"))
+        FakeServer.model_will_say(says("turn inherited"))
+        let thread = thread_start()?
+        assert heard_texts("thread/start", "approvalPolicy")? == ["on-request"]
+        let first = thread.run("deny this and later turns", TurnOptions { approval_mode: .Some(.DenyAll) })?
+        assert stored_policy(thread.id)? == "never"
+        let second = thread.run("inherit previous approval mode")?
+        assert stored_policy(thread.id)? == "never"
+        assert heard_texts("turn/start", "approvalPolicy")? == ["never", ""]
+        assert [first.final_response, second.final_response] == [.Some("turn override"), .Some("turn inherited")]
+    }
+}
+
+priv fn override_later() -> (str, str, Vec<Option<str>>) needs { AppServer } fails { Error } {
+    let thread = thread_start(ThreadStartOptions { approval_mode: .DenyAll })?
+    let first = thread.run("keep approvals denied")?
+    let after_default = stored_policy(thread.id)?
+    let second = thread.run("allow auto review now", TurnOptions { approval_mode: .Some(.AutoReview) })?
+    (after_default, stored_policy(thread.id)?, [first.final_response, second.final_response])
+}
+
+test "thread run approval mode persists until explicit override" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("locked down"))
+        FakeServer.model_will_say(says("reviewable"))
+        let (after_default, after_override, responses) = override_later()?
+        assert after_default == "never"
+        assert after_override == "on-request"
+        assert responses == [.Some("locked down"), .Some("reviewable")]
+        assert heard_texts("turn/start", "approvalPolicy")? == ["", "on-request"]
+    }
+}
+
+test "async thread run approval mode persists until explicit override" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("async locked down"))
+        FakeServer.model_will_say(says("async reviewable"))
+        let (found, _) = all { override_later()?, models()? }
+        let (after_default, after_override, responses) = found
+        assert after_default == "never"
+        assert after_override == "on-request"
+        assert responses == [.Some("async locked down"), .Some("async reviewable")]
+    }
+}
+
+test "approval modes serialize to expected start params" {
+    assert start_params(ThreadStartOptions { approval_mode: .DenyAll }) == r#"{"approvalPolicy":"never"}"#
+    assert start_params(ThreadStartOptions { approval_mode: .AutoReview }) == r#"{"approvalPolicy":"on-request","approvalsReviewer":"auto_review"}"#
+    assert turn_params("thread-1", TurnInput {}, TurnOptions { approval_mode: .Some(.DenyAll) }) == r#"{"threadId":"thread-1","input":[],"approvalPolicy":"never"}"#
+    assert turn_params("thread-1", TurnInput {}, TurnOptions { approval_mode: .Some(.AutoReview) }) == r#"{"threadId":"thread-1","input":[],"approvalPolicy":"on-request","approvalsReviewer":"auto_review"}"#
+}
+
+test "new thread methods default to auto review" { assert ThreadStartOptions {}.approval_mode == .AutoReview }
+
+test "existing thread methods default to preserving approval settings" {
+    assert resume_params("thread-1", ThreadResumeOptions {}) == r#"{"threadId":"thread-1"}"#
+    assert fork_params("thread-1", ThreadForkOptions {}) == r#"{"threadId":"thread-1"}"#
+    assert turn_params("thread-1", TurnInput {}, TurnOptions {}) == r#"{"threadId":"thread-1","input":[]}"#
+}
+
+priv fn as_mode(sandbox: Sandbox) -> str { start_params(ThreadStartOptions { approval_mode: .DenyAll, sandbox: .Some(sandbox) }) }
+
+priv fn as_policy(sandbox: Sandbox) -> str fails { std.json.Bad } {
+    let params: std.json.Value = std.json.decode(turn_params("thread-1", TurnInput {}, TurnOptions { sandbox: .Some(sandbox) }))?
+    if params.get_view("sandboxPolicy") is .Some(policy) { policy.encode() } else { "" }
+}
+
+test "sandbox presets serialize for threads and turns" {
+    assert as_mode(.ReadOnly) == r#"{"approvalPolicy":"never","sandbox":"read-only"}"#
+    assert as_mode(.WorkspaceWrite) == r#"{"approvalPolicy":"never","sandbox":"workspace-write"}"#
+    assert as_mode(.FullAccess) == r#"{"approvalPolicy":"never","sandbox":"danger-full-access"}"#
+    assert as_policy(.ReadOnly)? == r#"{"networkAccess":false,"type":"readOnly"}"#
+    assert as_policy(.WorkspaceWrite)? == r#"{"excludeSlashTmp":false,"excludeTmpdirEnvVar":false,"networkAccess":false,"type":"workspaceWrite","writableRoots":[]}"#
+    assert as_policy(.FullAccess)? == r#"{"type":"dangerFullAccess"}"#
+}
+
+test "include turns preserves omission and inverts explicit values" {
+    let wanted: Vec<Option<bool>> = [.None, .Some(true), .Some(false)]
+    let sent = [r#"{"threadId":"thread-1"}"#, r#"{"threadId":"thread-1","excludeTurns":false}"#, r#"{"threadId":"thread-1","excludeTurns":true}"#]
+    for i in 0..wanted.len() {
+        assert resume_params("thread-1", ThreadResumeOptions { include_turns: wanted[i] }) == sent[i]
+        assert fork_params("thread-1", ThreadForkOptions { include_turns: wanted[i] }) == sent[i]
+    }
+}
+
+/// Python's test looks at the names of the arguments. This one shows that each reaches the wire.
+test "generated public signatures are snake case and typed" {
+    let config = std.json.decode<std.json.Value>(r#"{"a":1}"#)?
+    assert start_params(ThreadStartOptions {
+        approval_mode: .DenyAll, base_instructions: .Some("b"), config: .Some(config.clone()), cwd: .Some("/w"), developer_instructions: .Some("d"), ephemeral: .Some(true), model: .Some("m"),
+        model_provider: .Some("p"), personality: .Some(.Friendly), sandbox: .Some(.ReadOnly), service_name: .Some("n"), service_tier: .Some("t"), session_start_source: .Some(.Startup), thread_source: .Some(.User),
+    }) == r#"{"approvalPolicy":"never","baseInstructions":"b","config":{"a":1},"cwd":"/w","developerInstructions":"d","ephemeral":true,"model":"m","modelProvider":"p","personality":"friendly","sandbox":"read-only","serviceName":"n","serviceTier":"t","sessionStartSource":"startup","threadSource":"user"}"#
+    assert resume_params("thread-1", ThreadResumeOptions {
+        approval_mode: .Some(.DenyAll), base_instructions: .Some("b"), config: .Some(config.clone()), cwd: .Some("/w"), developer_instructions: .Some("d"), include_turns: .Some(true), model: .Some("m"),
+        model_provider: .Some("p"), personality: .Some(.Pragmatic), sandbox: .Some(.WorkspaceWrite), service_tier: .Some("t"),
+    }) == r#"{"threadId":"thread-1","approvalPolicy":"never","baseInstructions":"b","config":{"a":1},"cwd":"/w","developerInstructions":"d","excludeTurns":false,"model":"m","modelProvider":"p","personality":"pragmatic","sandbox":"workspace-write","serviceTier":"t"}"#
+    assert fork_params("thread-1", ThreadForkOptions {
+        approval_mode: .Some(.DenyAll), base_instructions: .Some("b"), config: .Some(config), cwd: .Some("/w"), developer_instructions: .Some("d"), ephemeral: .Some(false), include_turns: .Some(false),
+        model: .Some("m"), model_provider: .Some("p"), sandbox: .Some(.FullAccess), service_tier: .Some("t"), thread_source: .Some(.Subagent),
+    }) == r#"{"threadId":"thread-1","approvalPolicy":"never","baseInstructions":"b","config":{"a":1},"cwd":"/w","developerInstructions":"d","ephemeral":false,"excludeTurns":true,"model":"m","modelProvider":"p","sandbox":"danger-full-access","serviceTier":"t","threadSource":"subagent"}"#
+    assert list_params(ThreadListOptions {
+        archived: .Some(false), cursor: .Some("c"), cwd: ["/w"], limit: .Some(5), model_providers: .Some(["p"]), search_term: .Some("s"), section_id: .Some("x"), sort_direction: .Some(.Desc), sort_key: .Some(.UpdatedAt),
+        source_kinds: .Some([.Cli, .AppServer]), use_state_db_only: .Some(true),
+    }) == r#"{"archived":false,"cursor":"c","cwd":["/w"],"limit":5,"modelProviders":["p"],"searchTerm":"s","sectionId":"x","sortDirection":"desc","sortKey":"updated_at","sourceKinds":["cli","appServer"],"useStateDbOnly":true}"#
+    assert turn_params("thread-1", TurnInput {}, TurnOptions {
+        cwd: .Some("/w"), effort: .Some(.High), model: .Some("m"), output_schema: .Some(std.json.decode<std.json.Value>(r#"{"type":"object"}"#)?), personality: .Some(.None), service_tier: .Some("t"), source: .Some("s"),
+        summary: .Some(.Concise), turn_service_tier: .Some("u"),
+    }) == r#"{"threadId":"thread-1","input":[],"cwd":"/w","effort":"high","model":"m","outputSchema":{"type":"object"},"personality":"none","serviceTier":"t","turnTrigger":"s","summary":"concise","serviceTierForTurn":"u"}"#
+}
+
+test "generated params models are snake case and dump by alias" {
+    assert list_params(ThreadListOptions { search_term: .Some("needle"), limit: .Some(5) }) == r#"{"limit":5,"searchTerm":"needle"}"#
+}

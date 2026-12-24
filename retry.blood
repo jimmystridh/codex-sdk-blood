@@ -1,0 +1,41 @@
+namespace codex
+
+/// How often and how patiently [[retry_on_overload]] tries again.
+@derive(Copy, Eq, Show)
+pub struct RetryOptions {
+    /// Tries in all, the first one included.
+    pub max_attempts: u64 = 3,
+    pub initial_delay: std.time.Duration = std.time.millis(250),
+    pub max_delay: std.time.Duration = std.time.seconds(2),
+    /// How far each delay may stray from its plan, as a share of it. It never gets longer than `max_delay`.
+    pub jitter_ratio: f64 = 0.2,
+}
+
+/// Runs `call` again while it fails because the app server is overloaded, waiting longer each time.
+///
+/// `call` answers with a `Result`, so put `try` in front of the work:
+/// `retry_on_overload(codex.RetryOptions {}) { try thread.run("Hello") }?`.
+pub fn retry_on_overload<R: ?Discard>(options: RetryOptions, call: () -> Result<R, Error> from { call }) -> R
+    needs { std.sys.Clock, std.sys.Random } fails { Error }
+{
+    if options.max_attempts == 0 { fail Error.InvalidInput { message: "max_attempts must be at least 1" } }
+    let delay = std.num.min(options.initial_delay.ns, options.max_delay.ns)
+    loop (attempt: u64 = 1) {
+        match move call() {
+            .Ok(done) => return done,
+            .Err(e) => {
+                if attempt >= options.max_attempts || !e.is_retryable() { fail e }
+                std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(jittered(delay, options.jitter_ratio), options.max_delay.ns) })
+                delay = std.num.min(delay * 2, options.max_delay.ns)
+                continue(attempt + 1)
+            },
+        }
+    }
+}
+
+/// `delay_ns` moved up or down by at most `ratio` of itself. Unmoved if there is no randomness.
+priv fn jittered(delay_ns: i64, ratio: f64) -> i64 needs { std.sys.Random } {
+    let share = try { std.rand.below(1000001)?.to_f64() / 1000000.0 } catch { std.os.Errno { .. } => 0.5 }
+    let ns = delay_ns.to_f64() * (1.0 + ratio * (share * 2.0 - 1.0))
+    if ns > 0.0 { ns.to_i64() } else { 0 }
+}

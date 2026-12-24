@@ -1,0 +1,182 @@
+namespace codex
+
+/// What the app server says about itself.
+@derive(Eq, Show)
+pub struct Metadata {
+    pub server_name: str,
+    pub server_version: str,
+    pub user_agent: str,
+    pub platform_family: Option<str> = .None,
+    pub platform_os: Option<str> = .None,
+}
+
+/// A turn that has started, and the subscription that has followed it since it was asked for.
+@derive(Copy, Eq, Show)
+pub struct Subscription { pub id: u64 }
+
+/// A connection to `codex app-server`. Every function in this package that talks to Codex needs one.
+///
+/// Its functions are the bare protocol. [[thread_start]], [[Thread.run]] and the others are what a
+/// program normally calls.
+pub shareable service AppServer {
+    /// What the app server said about itself when the connection opened.
+    fn metadata() -> Metadata;
+    /// Sends a request and waits for its result, which is the text of a JSON object.
+    fn call(method: str, params: Option<str>) -> str fails { Error };
+    /// Sends a message that has no answer.
+    fn tell(method: str, params: Option<str>) fails { Error };
+    /// Starts a turn, or joins the one that runs. Gives its id, and a subscription that begins when
+    /// the request was sent. One request at a time goes out for each thread.
+    fn start_turn(thread_id: str, params: str) -> (str, Subscription) fails { Error };
+    /// Follows a turn from its next event on.
+    fn follow_turn(turn_id: str) -> Subscription;
+    /// Waits for the next event of a turn.
+    fn next_event(subscription: Subscription) -> Notification fails { Error };
+    /// Stops following a turn, so that its events needn't be kept.
+    fn unfollow(subscription: Subscription);
+    /// Waits for what the app server reports about one login.
+    fn next_login_event(login_id: str) -> Notification fails { Error };
+    /// Waits for the next notification that concerns neither a turn nor a login.
+    fn next_notification() -> Notification fails { Error };
+}
+
+/// Starts `codex app-server` and connects to it. The app server stops when the `provide` block ends.
+/// Get `launch` from [[Config.launch]].
+///
+/// It fails if the CLI can't be started or doesn't introduce itself.
+pub layer AppServer.Open(launch: Launch): AppServer needs { Approvals, std.sys.Process, std.sys.Fs, std.sys.Random } fails { Error } {
+    let child: std.sync.Mutex<Child> = new_child(launch)?
+    defer close_child(move child)
+    let connection: Connection = connect_to_child(child, launch)?
+    defer close_connection(move connection)
+
+    fn metadata() -> Metadata { connection.metadata.clone() }
+    fn call(method: str, params: Option<str>) -> str fails { Error } { provide { ChildWire(child) } { call_server(connection, method, params)? } }
+    fn tell(method: str, params: Option<str>) fails { Error } { provide { ChildWire(child) } { notify(connection.session, method, params)? } }
+    fn start_turn(thread_id: str, params: str) -> (str, Subscription) fails { Error } { provide { ChildWire(child) } { start_followed_turn(connection, thread_id, params)? } }
+    fn follow_turn(turn_id: str) -> Subscription { provide { ChildWire(child) } { follow(connection.session, turn_id) } }
+    fn next_event(subscription: Subscription) -> Notification fails { Error } { provide { ChildWire(child) } { wait_for_notification(connection.session, .Event { subscription: subscription.id })? } }
+    fn unfollow(subscription: Subscription) { stop_following(connection.session, subscription) }
+    fn next_login_event(login_id: str) -> Notification fails { Error } { provide { ChildWire(child) } { wait_for_notification(connection.session, .Login { login_id: login_id.clone() })? } }
+    fn next_notification() -> Notification fails { Error } { provide { ChildWire(child) } { wait_for_notification(connection.session, .OtherNotification)? } }
+}
+
+priv struct Connection {
+    session: std.sync.Mutex<Session>,
+    runtime: Runtime,
+    metadata: Metadata,
+}
+
+priv fn new_child(launch: Launch) -> std.sync.Mutex<Child> needs { std.sys.Process } fails { Error } { std.sync.Mutex.new(start_child(launch)?) }
+
+priv fn close_child(move child: std.sync.Mutex<Child>) needs { std.sys.Process } { stop_child(std.sync.Mutex.into_inner(move child)) }
+
+priv fn close_connection(move c: Connection) {
+    let Connection { session, runtime: _, metadata: _ } = move c
+    close_session(move session)
+}
+
+priv fn connect_to_child(child: std.sync.Mutex<Child>, launch: Launch) -> Connection needs { Approvals } fails { Error } {
+    provide { ChildWire(child) } { connect(launch)? }
+}
+
+/// Introduces this program to the app server.
+priv fn connect(launch: Launch) -> Connection needs { Wire, Approvals } fails { Error } {
+    let session = new_session()
+    errdefer close_session(move session)
+    let answer = ask_server(session, "initialize", .Some(launch.introduction.clone()))?
+    let (metadata, version) = read_metadata(answer)?
+    notify(session, "initialized", .None)?
+    Connection { session, runtime: Runtime { launch: launch.clone(), version }, metadata }
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct InitializeResponse {
+    server_info: Option<ServerInfo> = .None,
+    user_agent: Option<str> = .None,
+    platform_family: Option<str> = .None,
+    platform_os: Option<str> = .None,
+}
+
+@derive(std.Json)
+priv struct ServerInfo { name: Option<str> = .None, version: Option<str> = .None }
+
+/// What the app server said about itself, and the version to go by when an option needs a newer CLI.
+priv fn read_metadata(answer: str) -> (Metadata, Option<str>) fails { Error } {
+    let given = decode_answer<InitializeResponse>("initialize", answer)?
+    let agent = (given.user_agent ?? "").trim().clone()
+    let info = given.server_info ?? ServerInfo {}
+    let (agent_name, agent_version) = split_user_agent(agent)
+    let name = first_filled(info.name ?? "", agent_name)
+    let version = first_filled(info.version ?? "", agent_version)
+    if agent.is_empty() || name.is_empty() || version.is_empty() {
+        fail .InvalidResponse { message: "initialize response missing required metadata (user_agent='$agent', server_name='$name', server_version='$version')" }
+    }
+    let runtime = version.split(" ")[0].clone()
+    (Metadata { server_name: name, server_version: version, user_agent: agent, platform_family: given.platform_family.clone(), platform_os: given.platform_os.clone() }, .Some(runtime))
+}
+
+priv fn first_filled(a: str, b: str) -> str { if a.trim().is_empty() { b.trim().clone() } else { a.trim().clone() } }
+
+/// `codex-cli/1.2.3` and `codex-cli 1.2.3` both name a program and its version.
+priv fn split_user_agent(agent: str) -> (str, str) {
+    let cut = agent.find("/") ?? agent.find(" ") ?? return (agent.clone(), "")
+    (agent[0..cut].clone(), agent[cut + 1..agent.len()].clone())
+}
+
+/// Sends a request once it is certain that the CLI understands all of it.
+priv fn call_server(c: Connection, method: str, params: Option<str>) -> str
+    needs { Wire, Approvals, std.sys.Process, std.sys.Fs, std.sys.Random } fails { Error }
+{
+    check_runtime(c, method, params)?
+    let answer = ask_server(c.session, method, params)?
+    if !((try std.json.Cursor.new(answer).kind()) is .Ok(.Object)) { fail .InvalidResponse { message: "$method response must be a JSON object" } }
+    answer
+}
+
+@derive(std.Json)
+priv struct WithId { id: str }
+
+@derive(std.Json)
+priv struct StartedTurn { turn: WithId }
+
+priv fn start_followed_turn(c: Connection, thread_id: str, params: str) -> (str, Subscription)
+    needs { Wire, Approvals, std.sys.Process, std.sys.Fs, std.sys.Random } fails { Error }
+{
+    catch_up(c.session)
+    let _ = wait_for(c.session, .StartingPlace { thread_id: thread_id.clone() })?
+    defer leave_starting_place(c.session, thread_id)
+    let turn_id = decode_answer<StartedTurn>("turn/start", call_server(c, "turn/start", .Some(params.clone()))?)?.turn.id
+    (turn_id.clone(), Subscription { id: claim_for(c.session, thread_id, turn_id) })
+}
+
+priv fn claim_for(c: std.sync.Mutex<Session>, thread_id: str, turn_id: str) -> u64 { c.with(|mut s: Session| -> u64 { claim_start(mut s.router, thread_id, turn_id) }) }
+
+priv fn leave_starting_place(c: std.sync.Mutex<Session>, thread_id: str) {
+    c.with(|mut s: Session| -> () {
+        end_start(mut s.router, thread_id)
+        announce(mut s)
+    })
+}
+
+priv fn follow(c: std.sync.Mutex<Session>, turn_id: str) -> Subscription needs { Wire, Approvals } {
+    catch_up(c)
+    Subscription { id: c.with(|mut s: Session| -> u64 { subscribe(mut s.router, turn_id) }) }
+}
+
+priv fn stop_following(c: std.sync.Mutex<Session>, subscription: Subscription) { c.with(|mut s: Session| -> () { unsubscribe(mut s.router, subscription.id) }) }
+
+priv fn wait_for_notification(c: std.sync.Mutex<Session>, wanted: Wanted) -> Notification needs { Wire, Approvals } fails { Error } {
+    match wait_for(c, wanted)? {
+        .Notification { notification } => notification,
+        _ => fail .InvalidResponse { message: "The SDK mixed up two waits" },
+    }
+}
+
+/// Reads an answer as `T`. A mismatch names the member at fault, never what was in it.
+priv fn decode_answer<T: std.Json>(method: str, answer: str) -> T fails { Error } {
+    std.json.decode<T>(answer) catch {
+        std.json.Bad { field, expected, .. } => fail .InvalidResponse { message: "$method response doesn't fit the protocol: ${field ?? "the answer"} should be $expected" },
+    }
+}

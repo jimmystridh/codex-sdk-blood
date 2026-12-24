@@ -1,0 +1,190 @@
+namespace codex
+
+priv fn delta(turn_id: str, text: str) -> Routed { routed("item/agentMessage/delta", std.bytes.of_str("{\"delta\":\"$text\",\"itemId\":\"message\",\"threadId\":\"thread-1\",\"turnId\":\"$turn_id\"}")) }
+
+priv fn event(method: str, params: str) -> Routed { routed(method, std.bytes.of_str(params)) }
+
+priv const USAGE: str = r#"{"inputTokens":2,"cachedInputTokens":0,"outputTokens":3,"reasoningOutputTokens":0,"totalTokens":5}"#
+
+/// A message, the usage and the end of turn-1.
+priv fn turn_events(status: str = "completed") -> Vec<Routed> {
+    let error = if status == "failed" { r#"{"message":"model failed"}"# } else { "null" }
+    [
+        event("item/completed", r#"{"threadId":"thread-1","turnId":"turn-1","completedAtMs":1,"item":{"id":"message","type":"agentMessage","text":"done","phase":"final_answer"}}"#),
+        event("thread/tokenUsage/updated", "{\"threadId\":\"thread-1\",\"turnId\":\"turn-1\",\"tokenUsage\":{\"last\":$USAGE,\"total\":$USAGE}}"),
+        event("turn/completed", "{\"threadId\":\"thread-1\",\"turn\":{\"id\":\"turn-1\",\"items\":[],\"status\":\"$status\",\"error\":$error}}"),
+    ]
+}
+
+/// The bit of text in the next event for `subscription`. Empty if there is none.
+priv fn next_text(mut r: Router, subscription: u64) -> str fails { Error } {
+    if next_event(mut r, subscription)? is .Some(n) && n.payload is .AgentMessageDelta(update) { update.delta.clone() } else { "" }
+}
+
+/// What a [[TurnHandle]] does with a subscription to turn-1.
+priv fn run_to_end(mut r: Router, subscription: u64) -> TurnResult fails { Error } {
+    let progress = TurnProgress {}
+    while next_event(mut r, subscription)? is .Some(n) {
+        note_event(mut progress, n, "turn-1")
+        if completes(n, "turn-1") {
+            unsubscribe(mut r, subscription)
+            return turn_result(progress)?
+        }
+    }
+    fail .InvalidResponse { message: "the turn hasn't ended" }
+}
+
+test "turn notification router demuxes registered turns" {
+    let r = Router {}
+    let one = subscribe(mut r, "turn-1")
+    let two = subscribe(mut r, "turn-2")
+    route(mut r, delta("turn-2", "two"))
+    route(mut r, delta("turn-1", "one"))
+    assert next_text(mut r, one)? == "one"
+    assert next_text(mut r, two)? == "two"
+}
+
+test "turn notification router starts at explicit registration" {
+    let r = Router {}
+    route(mut r, delta("turn-1", "before"))
+    let one = subscribe(mut r, "turn-1")
+    route(mut r, delta("turn-1", "early"))
+    assert next_text(mut r, one)? == "early"
+    assert next_event(mut r, one)?.is_none()
+}
+
+test "turn notification router clears unregistered turn when completed" {
+    let r = Router {}
+    route(mut r, delta("turn-1", "early"))
+    route(mut r, turn_events()[2].clone())
+    assert r.turns.is_empty()
+}
+
+test "turn notification router routes unknown turn notifications" {
+    let r = Router {}
+    let one = subscribe(mut r, "turn-1")
+    let two = subscribe(mut r, "turn-2")
+    route(mut r, event("unknown/direct", r#"{"turnId":"turn-1"}"#))
+    route(mut r, event("unknown/nested", r#"{"turn":{"id":"turn-2"}}"#))
+    assert next_event(mut r, one)? is .Some(first) && first.method == "unknown/direct"
+    assert next_event(mut r, two)? is .Some(second) && second.method == "unknown/nested"
+}
+
+test "consumed deltas are released while turn is active" {
+    let r = Router {}
+    let one = subscribe(mut r, "turn-1")
+    for i in 0..1_000 {
+        route(mut r, delta("turn-1", "$i"))
+        assert next_text(mut r, one)? == "$i"
+    }
+    assert r.turns.get_view("turn-1") is .Some(log) && log.unread.is_empty() && !log.completed
+    unsubscribe(mut r, one)
+    assert r.turns.is_empty()
+}
+
+test "slow subscriber keeps unread deltas until it consumes them" {
+    let r = Router {}
+    let fast = subscribe(mut r, "turn-1")
+    let slow = subscribe(mut r, "turn-1")
+    route(mut r, delta("turn-1", "hello"))
+    assert next_text(mut r, fast)? == "hello"
+    assert r.turns.get_view("turn-1") is .Some(log) && log.unread.len() == 1
+    assert next_text(mut r, slow)? == "hello"
+    assert r.turns.get_view("turn-1") is .Some(log) && log.unread.is_empty()
+}
+
+test "pending join starts at request while original handle finishes" {
+    let r = Router {}
+    let original = subscribe(mut r, "turn-1")
+    let events = turn_events()
+    route(mut r, event("old", r#"{"turnId":"turn-1"}"#))
+    assert next_event(mut r, original)? is .Some(n) && n.method == "old"
+    assert begin_start(mut r, "thread-1")?
+    route(mut r, event("live", r#"{"turnId":"turn-1"}"#))
+    assert next_event(mut r, original)? is .Some(n) && n.method == "live"
+    route(mut r, events[0].clone())
+    route(mut r, events[1].clone())
+    let manual = subscribe(mut r, "turn-1")
+    route(mut r, events[2].clone())
+    let result = run_to_end(mut r, original)?
+    assert run_to_end(mut r, manual)?.usage.is_none()
+    let joined = claim_start(mut r, "thread-1", "turn-1")
+    end_start(mut r, "thread-1")
+    assert next_event(mut r, joined)? is .Some(n) && n.method == "live"
+    let also = run_to_end(mut r, joined)?
+    assert result.final_response == .Some("done") && also.final_response == .Some("done")
+    assert also.usage is .Some(usage) && usage.last.total_tokens == 5
+    assert r.turns.is_empty()
+}
+
+test "one start request at a time for each thread" {
+    let r = Router {}
+    assert begin_start(mut r, "thread-1")?
+    assert !begin_start(mut r, "thread-1")?
+    assert begin_start(mut r, "thread-2")?
+    end_start(mut r, "thread-1")
+    assert begin_start(mut r, "thread-1")?
+}
+
+test "a pending start keeps events of its own thread only" {
+    let r = Router {}
+    assert begin_start(mut r, "thread-1")?
+    route(mut r, event("live", r#"{"threadId":"thread-1","turnId":"turn-1"}"#))
+    route(mut r, event("live", r#"{"threadId":"thread-2","turnId":"turn-2"}"#))
+    route(mut r, event("live", r#"{"turnId":"turn-3"}"#))
+    assert r.turns.keys() == ["turn-1", "turn-3"]
+    end_start(mut r, "thread-1")
+    assert r.turns.is_empty()
+}
+
+test "a closed connection fails whoever has nothing left to read" {
+    let r = Router {}
+    let one = subscribe(mut r, "turn-1")
+    route(mut r, delta("turn-1", "last"))
+    r.failure = .Some(.TransportClosed { message: "transport failed" })
+    assert next_text(mut r, one)? == "last"
+    for outcome in [try next_event(mut r, one), try take_login(mut r, "login-1"), try take_other(mut r)] {
+        assert outcome is .Err(.TransportClosed { message }) && message == "transport failed"
+    }
+    assert (try begin_start(mut r, "thread-1")).is_err()
+}
+
+test "only the latest unread global notifications are kept" {
+    let r = Router {}
+    for i in 0..MOST_OTHERS + 2 { route(mut r, event("n/$i", "{}")) }
+    assert r.others.len() == MOST_OTHERS
+    assert take_other(mut r)? is .Some(n) && n.method == "n/2"
+}
+
+test "generated notification turn id handles known payload shapes" {
+    assert delta("turn-1", "hello").turn_id == .Some("turn-1")
+    assert event("turn/completed", r#"{"threadId":"thread-1","turn":{"id":"turn-2","items":[],"status":"completed"}}"#).turn_id == .Some("turn-2")
+    assert event("warning", r#"{"message":"heads up"}"#).turn_id.is_none()
+}
+
+test "notifications are typed with canonical v2 methods" {
+    let n = turn_events()[1].notification
+    assert n.method == "thread/tokenUsage/updated"
+    assert n.payload is .ThreadTokenUsageUpdated(update) && update.turn_id == "turn-1" && update.token_usage.total.total_tokens == 5
+}
+
+test "unknown notifications fall back to unknown payloads" {
+    let n = event("unknown/notification", r#"{"id":"evt-1","conversationId":"thread-1","msg":{"type":"turn_aborted"}}"#).notification
+    assert n.method == "unknown/notification"
+    assert n.payload is .Raw { params } && params.encode() == r#"{"id":"evt-1","conversationId":"thread-1","msg":{"type":"turn_aborted"}}"#
+}
+
+test "decoded notifications match the declared payload type" {
+    let recovered = event("modelProvider/authRecoveryCompleted", r#"{"provider":"openai","message":"Authentication recovered","threadId":"thread-1","turnId":"turn-1"}"#).notification
+    assert recovered.payload == .AuthRecovery { value: AuthRecoveryNotification { provider: "openai", message: "Authentication recovered", thread_id: "thread-1", turn_id: "turn-1" } }
+    for raw in [("thread/queue/changed", r#"{"threadId":"thread-1"}"#), ("warning", r#"{"message":"heads up"}"#), ("future/notification", r#"{"newField":"value"}"#)] {
+        let (method, params) = raw
+        assert event(method, params).notification == Notification { method: method.clone(), payload: .Raw { params: std.json.decode(params)? } }
+    }
+}
+
+test "invalid notification payload falls back to unknown" {
+    let n = event("thread/tokenUsage/updated", r#"{"threadId":"missing"}"#).notification
+    assert n.method == "thread/tokenUsage/updated"
+    assert n.payload is .Raw { params } && params.encode() == r#"{"threadId":"missing"}"#
+}

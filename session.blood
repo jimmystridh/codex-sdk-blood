@@ -1,0 +1,316 @@
+namespace codex
+
+/// One connection to an app server, shared by every task that uses it.
+///
+/// Nothing runs in the background. A task that waits for something also moves the messages: the
+/// first one reads for everybody, and the others sleep until something changes or it leaves.
+priv linear struct Session {
+    router: Router = Router {},
+    outgoing: Outgoing = Outgoing {},
+    incoming: Incoming = Incoming {},
+    last_request: u64 = 0,
+    /// The parameters that an unversioned CLI knows for each method, once somebody has asked it.
+    checkout: Option<Map<str, Vec<str>>> = .None,
+    /// Whether a task is reading for everybody.
+    has_reader: bool = false,
+    /// Set when something has changed. Each change puts a new flag in place.
+    changed: std.sync.Shared<std.sync.WaitFlag>,
+}
+
+/// Bytes on their way to the app server.
+priv struct Outgoing { bytes: std.bytes.Bytes = std.bytes.Bytes.new(), sent: u64 = 0 }
+
+/// Bytes from the app server that don't make a whole line yet.
+priv struct Incoming { bytes: std.bytes.Bytes = std.bytes.Bytes.new(), searched: u64 = 0 }
+
+priv fn new_session() -> std.sync.Mutex<Session> {
+    std.sync.Mutex.new(Session { changed: std.sync.Shared.new(std.sync.WaitFlag.new()) })
+}
+
+priv fn close_session(move c: std.sync.Mutex<Session>) {
+    let Session { changed, .. } = std.sync.Mutex.into_inner(move c)
+    std.sync.Shared.release(move changed)
+}
+
+priv fn announce(mut s: Session) {
+    if s.changed.strong_count() == 1 { return }
+    let old = std.mem.replace(mut s.changed, std.sync.Shared.new(std.sync.WaitFlag.new()))
+    old.with { flag => flag.notify_all() }
+    std.sync.Shared.release(move old)
+}
+
+// Waiting
+
+priv enum Step {
+    Ready { found: Found },
+    /// Nobody reads, so the caller does.
+    Read,
+    Sleep { until: std.sync.Shared<std.sync.WaitFlag> },
+}
+
+/// Waits until the router has what is wanted. Moves messages in the meantime if no other task does.
+priv fn wait_for(c: std.sync.Mutex<Session>, wanted: Wanted) -> Found needs { Wire, Approvals } fails { Error } {
+    loop {
+        match c.with(|mut s: Session| -> Step { s.next_step(wanted)? }) {
+            .Ready { found } => return found,
+            .Sleep { until } => sleep_until(move until)?,
+            .Read => {
+                defer stop_reading(c)
+                loop {
+                    read_once(c)?
+                    if c.with(|mut s: Session| -> Option<Found> { find(mut s.router, wanted)? }) is .Some(found) { return found.clone() }
+                }
+            },
+        }
+    }
+}
+
+priv fn Session.next_step(mut s: Session, wanted: Wanted) -> Step fails { Error } {
+    if find(mut s.router, wanted)? is .Some(found) { return .Ready { found: found.clone() } }
+    if s.has_reader { return .Sleep { until: s.changed.share() } }
+    s.has_reader = true
+    .Read
+}
+
+/// Takes in what the app server has already said. Otherwise it would count as said later, since
+/// nobody reads while the program is busy with something else.
+priv fn catch_up(c: std.sync.Mutex<Session>) needs { Wire, Approvals } {
+    let is_reader = c.with(|mut s: Session| -> bool {
+        if s.has_reader || s.router.failure.is_some() { return false }
+        s.has_reader = true
+        true
+    })
+    if !is_reader { return }
+    defer stop_reading(c)
+    loop {
+        let got = move_messages(c, 0) catch {
+            error => {
+                c.with(|mut s: Session| -> () { s.break_off(error) })
+                return
+            },
+        }
+        if got is .Nothing { return }
+    }
+}
+
+/// Lets another task read. Sends what others left for this one to send.
+priv fn stop_reading(c: std.sync.Mutex<Session>) needs { Wire } {
+    c.with(|mut s: Session| -> () {
+        s.has_reader = false
+        s.send_waiting()
+        announce(mut s)
+    })
+}
+
+priv fn Session.send_waiting(mut s: Session) needs { Wire } {
+    try { let _ = s.outgoing.flush()? } catch {
+        error => s.break_off(error),
+    }
+}
+
+/// How long to sleep at most before looking again.
+priv const LONGEST_SLEEP_NS: u64 = 1_000_000_000
+
+priv fn sleep_until(move changed: std.sync.Shared<std.sync.WaitFlag>) fails { Error } {
+    defer std.sync.Shared.release(move changed)
+    let _ = changed.with { flag => flag.wait_cancel(.Some(LONGEST_SLEEP_NS)) }
+    if std.tasks.scope_cancelled() { fail .Cancelled }
+}
+
+// Reading and writing
+
+/// How long one read waits. Messages from other tasks go out between reads, so this is also the
+/// longest that they wait.
+priv const READ_NS: u64 = 10_000_000
+/// How long one read waits while the app server isn't taking what this program sends.
+priv const BLOCKED_READ_NS: u64 = 1_000_000
+
+/// Sends what is ready to go and hands out what arrives within a moment. A broken connection is
+/// noted in the router, where whoever waits will find it.
+priv fn read_once(c: std.sync.Mutex<Session>) needs { Wire, Approvals } fails { Error } {
+    if std.tasks.scope_cancelled() { fail .Cancelled }
+    try { let _ = move_messages(c, READ_NS)? } catch {
+        error => c.with(|mut s: Session| -> () { s.break_off(error) }),
+    }
+}
+
+priv fn Session.break_off(mut s: Session, error: Error) {
+    s.router.failure = .Some(error.clone())
+    announce(mut s)
+}
+
+priv fn move_messages(c: std.sync.Mutex<Session>, wait_ns: u64) -> Received needs { Wire, Approvals } fails { Error } {
+    let blocked = c.with(|mut s: Session| -> bool { s.outgoing.flush()? })
+    let chunk = std.bytes.Bytes.new()
+    let got = Wire.read(mut chunk, if blocked { std.num.min(wait_ns, BLOCKED_READ_NS) } else { wait_ns })?
+    match got {
+        .Nothing => {},
+        .Bytes => for line in c.with(|mut s: Session| -> Vec<Vec<u8>> { s.incoming.take_lines(chunk) }) { receive(c, line)? },
+        .Closed => {
+            let rest = c.with(|mut s: Session| -> Vec<u8> { std.slice.to_vec(s.incoming.bytes.view_of()) })
+            if !rest.is_empty() { receive(c, rest)? }
+            fail .TransportClosed { message: "Codex process closed stdout. stderr_tail=${Wire.log_tail()}" }
+        },
+    }
+    got
+}
+
+/// Hands over as much as the app server takes. `true` if there is more.
+priv fn Outgoing.flush(mut o: Outgoing) -> bool needs { Wire } fails { Error } {
+    while o.sent < o.bytes.len() {
+        let count = Wire.write(o.bytes.view_of()[o.sent..o.bytes.len()])?
+        if count == 0 { return true }
+        o.sent += count
+    }
+    o.bytes.clear()
+    o.sent = 0
+    false
+}
+
+priv fn Incoming.take_lines(mut i: Incoming, chunk: std.bytes.Bytes) -> Vec<Vec<u8>> {
+    i.bytes.push_bytes(chunk.view_of())
+    let lines: Vec<Vec<u8>> = []
+    let from = 0
+    for at in i.searched..i.bytes.len() {
+        if i.bytes.view_of()[at] == '\n' {
+            lines.push(std.slice.to_vec(i.bytes.view_of()[from..at]))
+            from = at + 1
+        }
+    }
+    i.bytes.consume(from)
+    i.searched = i.bytes.len()
+    lines
+}
+
+/// Puts one message in line. It leaves at once, unless a task is reading: then that task sends it.
+priv fn send(c: std.sync.Mutex<Session>, message: str) needs { Wire } fails { Error } {
+    c.with(|mut s: Session| -> () { s.send(message)? })
+}
+
+priv fn Session.send(mut s: Session, message: str) needs { Wire } fails { Error } {
+    if s.router.failure is .Some(why) { fail why.clone() }
+    s.outgoing.bytes.push_str(message)
+    s.outgoing.bytes.push_byte('\n')
+    if s.has_reader { return }
+    try { let _ = s.outgoing.flush()? } catch {
+        error => {
+            s.break_off(error)
+            fail error
+        },
+    }
+}
+
+// Messages
+
+priv fn notify(c: std.sync.Mutex<Session>, method: str, params: Option<str>) needs { Wire } fails { Error } {
+    if method.starts_with("account/login/") { Wire.hide_log() }
+    send(c, message_text(.None, method, params))?
+}
+
+/// Sends a request and waits for the text of its result.
+priv fn ask_server(c: std.sync.Mutex<Session>, method: str, params: Option<str>) -> str needs { Wire, Approvals } fails { Error } {
+    let login = method.starts_with("account/login/")
+    if login { Wire.hide_log() }
+    let id = c.with(|mut s: Session| -> str { s.ask(method, params)? })
+    errdefer forget_request(c, id)
+    match wait_for(c, .Answer { request: id.clone() })? {
+        .Answer { answer: .Result { json } } => json,
+        .Answer { answer: .Refused { error } } => {
+            if login { fail .Rpc { error: RpcError { kind: error.kind, code: error.code, message: "Login request failed" } } }
+            fail .Rpc { error }
+        },
+        _ => fail .InvalidResponse { message: "Malformed JSON-RPC error response" },
+    }
+}
+
+priv fn Session.ask(mut s: Session, method: str, params: Option<str>) -> str needs { Wire } fails { Error } {
+    s.last_request += 1
+    let id = "${s.last_request}"
+    s.send(message_text(.Some(id.clone()), method, params))?
+    s.router.answers.insert(id.clone(), .None)
+    id
+}
+
+priv fn forget_request(c: std.sync.Mutex<Session>, id: str) {
+    c.with(|mut s: Session| -> () {
+        let _ = s.router.answers.remove(id)
+    })
+}
+
+/// The app server leaves out the `jsonrpc` member, and so does this.
+priv fn message_text(id: Option<str>, method: str, params: Option<str>) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    if id is .Some(i) { w.field_str("id", i) }
+    w.field_str("method", method)
+    w.end_object()
+    let head = w.finish()
+    if params is .Some(p) { "${head[0..head.len() - 1]},\"params\":$p}" } else { head }
+}
+
+/// Handles one line from the app server.
+priv fn receive(c: std.sync.Mutex<Session>, line: [u8]) needs { Approvals } fails { Error } {
+    let message = try { read_message(line)? } catch {
+        std.json.Bad { at, .. } => fail .InvalidResponse { message: "Invalid JSON-RPC line: ${line.len()} bytes, unreadable at byte $at" },
+    }
+    match move message {
+        .Request { id, request } => {
+            let result = Approvals.answer(request).encode()
+            c.with(|mut s: Session| -> () {
+                s.outgoing.bytes.push_str("{\"id\":$id,\"result\":$result}\n")
+            })
+        },
+        .Notification { routed } => c.with(|mut s: Session| -> () {
+            route(mut s.router, routed)
+            announce(mut s)
+        }),
+        .Answer { id, answer } => c.with(|mut s: Session| -> () {
+            deliver_answer(mut s.router, id, answer)
+            announce(mut s)
+        }),
+        .Other => {},
+        .NoObject => fail .InvalidResponse { message: "Invalid JSON-RPC payload: ${line.len()} bytes that aren't an object" },
+    }
+}
+
+priv enum Message {
+    Request { id: str, request: ServerRequest },
+    Notification { routed: Routed },
+    Answer { id: str, answer: Answer },
+    /// A notification whose name isn't text.
+    Other,
+    NoObject,
+}
+
+priv fn read_message(line: [u8]) -> Message fails { std.json.Bad } {
+    let end: u64 = 0
+    std.json.skip_value(line, mut end)?
+    if std.json.skip_ws(line, end) != line.len() { fail std.json.Bad { at: end, expected: "the end of the line", found: .Other } }
+    let whole = std.json.Cursor.new(line)
+    if !(whole.kind()? is .Object) { return .NoObject }
+    let id = raw_member(whole, "id")?
+    if whole.get_field("method")? is .Some(named) {
+        let method = if named.kind()? is .Str { named.as_str()? } else { "" }
+        let params = whole.get_field("params")?
+        if id is .Some(i) {
+            let given: Option<std.json.Value> = if params is .Some(p) && p.kind()? is .Object { .Some(p.decode<std.json.Value>()?) } else { .None }
+            return .Request { id: i, request: ServerRequest { method, params: given } }
+        }
+        if method.is_empty() { return .Other }
+        return .Notification { routed: if params is .Some(p) { routed(method, p.raw()?) } else { routed(method, "{}") } }
+    }
+    let key = if whole.get_field("id")? is .Some(i) && i.kind()? is .Str { i.as_str()? } else { id ?? "" }
+    if whole.get_field("error")? is .Some(problem) { return .Answer { id: key, answer: refusal(problem)? } }
+    .Answer { id: key, answer: .Result { json: raw_member(whole, "result")? ?? "null" } }
+}
+
+priv fn raw_member(object: std.json.Cursor, key: str) -> Option<str> fails { std.json.Bad } {
+    let .Some(member) = object.get_field(key)? else { return .None }
+    .Some(std.text.from_utf8_lossy(member.raw()?))
+}
+
+priv fn refusal(problem: std.json.Cursor) -> Answer fails { std.json.Bad } {
+    if !(problem.kind()? is .Object) { return .Unreadable }
+    let data: Option<std.json.Value> = if problem.opt_field("data")? is .Some(d) { .Some(d.decode<std.json.Value>()?) } else { .None }
+    .Refused { error: RpcError.new(problem.i64_or("code", -32000)?, problem.str_or("message", "unknown")?, data) }
+}

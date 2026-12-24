@@ -1,0 +1,5059 @@
+/// Models of the app-server protocol. Written by upstream/generate_models.py: don't edit by hand.
+namespace codex
+
+priv fn missing_model(name: str) -> std.json.Bad { std.json.Bad { at: 0, expected: name.clone(), found: .Missing } }
+
+/// What a notification says. Every kind that a turn's stream can carry has a variant.
+@derive(Eq)
+pub enum NotificationPayload {
+    AccountLoginCompleted { value: AccountLoginCompletedNotification },
+    AgentMessageDelta { value: AgentMessageDeltaNotification },
+    AuthRecovery { value: AuthRecoveryNotification },
+    CommandExecutionOutputDelta { value: CommandExecutionOutputDeltaNotification },
+    ContextCompacted { value: ContextCompactedNotification },
+    Error { value: ErrorNotification },
+    FileChangeOutputDelta { value: FileChangeOutputDeltaNotification },
+    FileChangePatchUpdated { value: FileChangePatchUpdatedNotification },
+    HookCompleted { value: HookCompletedNotification },
+    HookStarted { value: HookStartedNotification },
+    ItemCompleted { value: ItemCompletedNotification },
+    ItemGuardianApprovalReviewCompleted { value: ItemGuardianApprovalReviewCompletedNotification },
+    ItemGuardianApprovalReviewStarted { value: ItemGuardianApprovalReviewStartedNotification },
+    ItemStarted { value: ItemStartedNotification },
+    McpToolCallProgress { value: McpToolCallProgressNotification },
+    ModelRerouted { value: ModelReroutedNotification },
+    ModelSafetyBufferingUpdated { value: ModelSafetyBufferingUpdatedNotification },
+    ModelVerification { value: ModelVerificationNotification },
+    PlanDelta { value: PlanDeltaNotification },
+    ReasoningSummaryPartAdded { value: ReasoningSummaryPartAddedNotification },
+    ReasoningSummaryTextDelta { value: ReasoningSummaryTextDeltaNotification },
+    ReasoningTextDelta { value: ReasoningTextDeltaNotification },
+    StrictReviewRequired { value: StrictReviewRequiredNotification },
+    TerminalInteraction { value: TerminalInteractionNotification },
+    ThreadGoalUpdated { value: ThreadGoalUpdatedNotification },
+    ThreadTokenUsageUpdated { value: ThreadTokenUsageUpdatedNotification },
+    TurnCompleted { value: TurnCompletedNotification },
+    TurnDiffUpdated { value: TurnDiffUpdatedNotification },
+    TurnModerationMetadata { value: TurnModerationMetadataNotification },
+    TurnPlanUpdated { value: TurnPlanUpdatedNotification },
+    TurnStarted { value: TurnStartedNotification },
+    /// A kind without a variant, a kind that this version doesn't know, or a known kind in another shape.
+    Raw { params: std.json.Value },
+}
+
+priv fn payload_of(method: str, params: [u8]) -> NotificationPayload {
+    if method == "account/login/completed" { return if (try std.json.decode_bytes<AccountLoginCompletedNotification>(params)) is .Ok(value) { .AccountLoginCompleted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "autoApprovalReview/strictReviewRequired" { return if (try std.json.decode_bytes<StrictReviewRequiredNotification>(params)) is .Ok(value) { .StrictReviewRequired { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "error" { return if (try std.json.decode_bytes<ErrorNotification>(params)) is .Ok(value) { .Error { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "hook/completed" { return if (try std.json.decode_bytes<HookCompletedNotification>(params)) is .Ok(value) { .HookCompleted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "hook/started" { return if (try std.json.decode_bytes<HookStartedNotification>(params)) is .Ok(value) { .HookStarted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/agentMessage/delta" { return if (try std.json.decode_bytes<AgentMessageDeltaNotification>(params)) is .Ok(value) { .AgentMessageDelta { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/autoApprovalReview/completed" { return if (try std.json.decode_bytes<ItemGuardianApprovalReviewCompletedNotification>(params)) is .Ok(value) { .ItemGuardianApprovalReviewCompleted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/autoApprovalReview/started" { return if (try std.json.decode_bytes<ItemGuardianApprovalReviewStartedNotification>(params)) is .Ok(value) { .ItemGuardianApprovalReviewStarted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/commandExecution/outputDelta" { return if (try std.json.decode_bytes<CommandExecutionOutputDeltaNotification>(params)) is .Ok(value) { .CommandExecutionOutputDelta { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/commandExecution/terminalInteraction" { return if (try std.json.decode_bytes<TerminalInteractionNotification>(params)) is .Ok(value) { .TerminalInteraction { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/completed" { return if (try std.json.decode_bytes<ItemCompletedNotification>(params)) is .Ok(value) { .ItemCompleted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/fileChange/outputDelta" { return if (try std.json.decode_bytes<FileChangeOutputDeltaNotification>(params)) is .Ok(value) { .FileChangeOutputDelta { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/fileChange/patchUpdated" { return if (try std.json.decode_bytes<FileChangePatchUpdatedNotification>(params)) is .Ok(value) { .FileChangePatchUpdated { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/mcpToolCall/progress" { return if (try std.json.decode_bytes<McpToolCallProgressNotification>(params)) is .Ok(value) { .McpToolCallProgress { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/plan/delta" { return if (try std.json.decode_bytes<PlanDeltaNotification>(params)) is .Ok(value) { .PlanDelta { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/reasoning/summaryPartAdded" { return if (try std.json.decode_bytes<ReasoningSummaryPartAddedNotification>(params)) is .Ok(value) { .ReasoningSummaryPartAdded { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/reasoning/summaryTextDelta" { return if (try std.json.decode_bytes<ReasoningSummaryTextDeltaNotification>(params)) is .Ok(value) { .ReasoningSummaryTextDelta { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/reasoning/textDelta" { return if (try std.json.decode_bytes<ReasoningTextDeltaNotification>(params)) is .Ok(value) { .ReasoningTextDelta { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "item/started" { return if (try std.json.decode_bytes<ItemStartedNotification>(params)) is .Ok(value) { .ItemStarted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "model/rerouted" { return if (try std.json.decode_bytes<ModelReroutedNotification>(params)) is .Ok(value) { .ModelRerouted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "model/safetyBuffering/updated" { return if (try std.json.decode_bytes<ModelSafetyBufferingUpdatedNotification>(params)) is .Ok(value) { .ModelSafetyBufferingUpdated { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "model/verification" { return if (try std.json.decode_bytes<ModelVerificationNotification>(params)) is .Ok(value) { .ModelVerification { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "modelProvider/authRecoveryCompleted" { return if (try std.json.decode_bytes<AuthRecoveryNotification>(params)) is .Ok(value) { .AuthRecovery { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "modelProvider/authRecoveryStarted" { return if (try std.json.decode_bytes<AuthRecoveryNotification>(params)) is .Ok(value) { .AuthRecovery { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "thread/compacted" { return if (try std.json.decode_bytes<ContextCompactedNotification>(params)) is .Ok(value) { .ContextCompacted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "thread/goal/updated" { return if (try std.json.decode_bytes<ThreadGoalUpdatedNotification>(params)) is .Ok(value) { .ThreadGoalUpdated { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "thread/tokenUsage/updated" { return if (try std.json.decode_bytes<ThreadTokenUsageUpdatedNotification>(params)) is .Ok(value) { .ThreadTokenUsageUpdated { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "turn/completed" { return if (try std.json.decode_bytes<TurnCompletedNotification>(params)) is .Ok(value) { .TurnCompleted { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "turn/diff/updated" { return if (try std.json.decode_bytes<TurnDiffUpdatedNotification>(params)) is .Ok(value) { .TurnDiffUpdated { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "turn/moderationMetadata" { return if (try std.json.decode_bytes<TurnModerationMetadataNotification>(params)) is .Ok(value) { .TurnModerationMetadata { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "turn/plan/updated" { return if (try std.json.decode_bytes<TurnPlanUpdatedNotification>(params)) is .Ok(value) { .TurnPlanUpdated { value } } else { .Raw { params: raw_params(params) } } }
+    if method == "turn/started" { return if (try std.json.decode_bytes<TurnStartedNotification>(params)) is .Ok(value) { .TurnStarted { value } } else { .Raw { params: raw_params(params) } } }
+    .Raw { params: raw_params(params) }
+}
+
+@derive(Eq)
+pub enum Account {
+    ApiKey { value: ApiKeyAccount },
+    Chatgpt { value: ChatgptAccount },
+    AmazonBedrock { value: AmazonBedrockAccount },
+    Gcp { value: GcpAccount },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for Account {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .ApiKey { value } => std.Json.to_json(value, mut out, mut at),
+            .Chatgpt { value } => std.Json.to_json(value, mut out, mut at),
+            .AmazonBedrock { value } => std.Json.to_json(value, mut out, mut at),
+            .Gcp { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_account(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_account(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("Account") }
+}
+
+priv fn read_account(bytes: [u8], mut at: u64, depth: u64) -> Account fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "apiKey" && (try std.json.decode_bytes<ApiKeyAccount>(text)) is .Ok(value) { return .ApiKey { value: value.clone() } }
+    if tag == "chatgpt" && (try std.json.decode_bytes<ChatgptAccount>(text)) is .Ok(value) { return .Chatgpt { value: value.clone() } }
+    if tag == "amazonBedrock" && (try std.json.decode_bytes<AmazonBedrockAccount>(text)) is .Ok(value) { return .AmazonBedrock { value: value.clone() } }
+    if tag == "gcp" && (try std.json.decode_bytes<GcpAccount>(text)) is .Ok(value) { return .Gcp { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AccountLoginCompletedNotification {
+    pub error: Option<str> = .None,
+    pub login_id: Option<str> = .None,
+    pub onboarding_entrypoint: Option<DesktopOnboardingEntrypoint> = .None,
+    pub success: bool,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ActiveThreadStatus {
+    pub active_flags: Vec<ThreadActiveFlag>,
+    @std.Json(rename: "type") pub tag: str = "active",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AddPatchChangeKind {
+    @std.Json(rename: "type") pub tag: str = "add",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AdditionalFileSystemPermissions {
+    pub entries: Option<Vec<FileSystemSandboxEntry>> = .None,
+    pub glob_scan_max_depth: Option<i64> = .None,
+    pub read: Option<Vec<str>> = .None,
+    pub write: Option<Vec<str>> = .None,
+}
+
+@derive(Copy, std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AdditionalNetworkPermissions {
+    pub enabled: Option<bool> = .None,
+}
+
+@derive(Eq)
+pub enum AgentMessageDelivery {
+    Async,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn AgentMessageDelivery.name(x: AgentMessageDelivery) -> str {
+    match x {
+        .Async => "async",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_agent_message_delivery(value: str) -> AgentMessageDelivery {
+    if value == "async" { return .Async }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for AgentMessageDelivery {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for AgentMessageDelivery {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_agent_message_delivery(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_agent_message_delivery(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AgentMessageDelivery") }
+}
+
+priv fn read_agent_message_delivery(bytes: [u8], mut at: u64) -> AgentMessageDelivery fails { std.json.Bad } {
+    from_name_of_agent_message_delivery(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AgentMessageDeltaNotification {
+    pub delta: str,
+    pub item_id: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(Eq)
+pub enum AgentMessageDisplay {
+    Show { value: ShowAgentMessageDisplay },
+    Hide { value: HideAgentMessageDisplay },
+    Block { value: BlockAgentMessageDisplay },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for AgentMessageDisplay {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Show { value } => std.Json.to_json(value, mut out, mut at),
+            .Hide { value } => std.Json.to_json(value, mut out, mut at),
+            .Block { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_agent_message_display(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_agent_message_display(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AgentMessageDisplay") }
+}
+
+priv fn read_agent_message_display(bytes: [u8], mut at: u64, depth: u64) -> AgentMessageDisplay fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "mode") ?? ""
+    if tag == "show" && (try std.json.decode_bytes<ShowAgentMessageDisplay>(text)) is .Ok(value) && is_understood(.Show { value: value.clone() }) { return .Show { value: value.clone() } }
+    if tag == "hide" && (try std.json.decode_bytes<HideAgentMessageDisplay>(text)) is .Ok(value) && is_understood(.Hide { value: value.clone() }) { return .Hide { value: value.clone() } }
+    if tag == "block" && (try std.json.decode_bytes<BlockAgentMessageDisplay>(text)) is .Ok(value) && is_understood(.Block { value: value.clone() }) { return .Block { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(Eq)
+pub struct AgentMessageModeration {
+    pub display: Option<AgentMessageDisplay> = .None,
+    pub moderated: bool,
+    pub prompt_wellbeing_results: Option<Vec<PromptWellbeingResult>> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+priv struct AgentMessageModerationAsSent {
+    pub display: Option<AgentMessageDisplay> = .None,
+    pub moderated: bool,
+    pub prompt_wellbeing_results: Option<Vec<PromptWellbeingResult>> = .None,
+}
+
+impl std.Json for AgentMessageModeration {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(AgentMessageModerationAsSent { display: x.display.clone(), moderated: x.moderated, prompt_wellbeing_results: x.prompt_wellbeing_results.clone() }, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_agent_message_moderation(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_agent_message_moderation(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AgentMessageModeration") }
+}
+
+priv fn read_agent_message_moderation(bytes: [u8], mut at: u64, depth: u64) -> AgentMessageModeration fails { std.json.Bad } {
+    let x: AgentMessageModerationAsSent = std.Json.from_json_at(bytes, mut at, depth)?
+    fail_safe(AgentMessageModeration { display: x.display.clone(), moderated: x.moderated, prompt_wellbeing_results: x.prompt_wellbeing_results.clone() })
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AgentMessageThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub delivery: Option<AgentMessageDelivery> = .None,
+    pub file_environment: Option<MessageFileEnvironment> = .None,
+    pub id: str,
+    pub memory_citation: Option<MemoryCitation> = .None,
+    pub moderation: Option<AgentMessageModeration> = .None,
+    pub phase: Option<MessagePhase> = .None,
+    pub questions: Option<Vec<AsyncUserInputQuestion>> = .None,
+    pub started_at_ms: Option<i64> = .None,
+    pub text: str,
+    @std.Json(rename: "type") pub tag: str = "agentMessage",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AmazonBedrockAccount {
+    @std.Json(rename: "type") pub tag: str = "amazonBedrock",
+    pub uses_codex_managed_credentials: Option<bool> = .Some(false),
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AmazonBedrockLoginAccountResponse {
+    @std.Json(rename: "type") pub tag: str = "amazonBedrock",
+}
+
+@derive(Eq)
+pub enum AnswerAnnotation {
+    WellbeingHelpline { value: AnswerAnnotation1 },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for AnswerAnnotation {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .WellbeingHelpline { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_answer_annotation(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_answer_annotation(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AnswerAnnotation") }
+}
+
+priv fn read_answer_annotation(bytes: [u8], mut at: u64, depth: u64) -> AnswerAnnotation fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "kind") ?? ""
+    if tag == "wellbeingHelpline" && (try std.json.decode_bytes<AnswerAnnotation1>(text)) is .Ok(value) { return .WellbeingHelpline { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AnswerAnnotation1 {
+    pub kind: str = "wellbeingHelpline",
+    pub subject: HelplineSubject,
+}
+
+@derive(Eq)
+pub enum AnswerReplacement {
+    WellbeingPromptHelpline { value: WellbeingPromptHelplineAnswerReplacement },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for AnswerReplacement {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .WellbeingPromptHelpline { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_answer_replacement(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_answer_replacement(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AnswerReplacement") }
+}
+
+priv fn read_answer_replacement(bytes: [u8], mut at: u64, depth: u64) -> AnswerReplacement fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "kind") ?? ""
+    if tag == "wellbeingPromptHelpline" && (try std.json.decode_bytes<WellbeingPromptHelplineAnswerReplacement>(text)) is .Ok(value) { return .WellbeingPromptHelpline { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ApiKeyAccount {
+    @std.Json(rename: "type") pub tag: str = "apiKey",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ApiKeyLoginAccountResponse {
+    @std.Json(rename: "type") pub tag: str = "apiKey",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ApplyPatchGuardianApprovalReviewAction {
+    pub cwd: str,
+    pub files: Vec<str>,
+    @std.Json(rename: "type") pub tag: str = "applyPatch",
+}
+
+@derive(Eq)
+pub enum ApprovalsReviewer {
+    User,
+    AutoReview,
+    GuardianSubagent,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ApprovalsReviewer.name(x: ApprovalsReviewer) -> str {
+    match x {
+        .User => "user",
+        .AutoReview => "auto_review",
+        .GuardianSubagent => "guardian_subagent",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_approvals_reviewer(value: str) -> ApprovalsReviewer {
+    if value == "user" { return .User }
+    if value == "auto_review" { return .AutoReview }
+    if value == "guardian_subagent" { return .GuardianSubagent }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ApprovalsReviewer {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ApprovalsReviewer {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_approvals_reviewer(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_approvals_reviewer(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ApprovalsReviewer") }
+}
+
+priv fn read_approvals_reviewer(bytes: [u8], mut at: u64) -> ApprovalsReviewer fails { std.json.Bad } {
+    from_name_of_approvals_reviewer(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum AskForApproval {
+    Untrusted,
+    OnRequest,
+    Never,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+    /// A value that is an object instead of a name.
+    Structured { value: std.json.Value },
+}
+
+/// How the protocol spells it.
+pub fn AskForApproval.name(x: AskForApproval) -> str {
+    match x {
+        .Untrusted => "untrusted",
+        .OnRequest => "on-request",
+        .Never => "never",
+        .Structured { value } => value.encode(),
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_ask_for_approval(value: str) -> AskForApproval {
+    if value == "untrusted" { return .Untrusted }
+    if value == "on-request" { return .OnRequest }
+    if value == "never" { return .Never }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for AskForApproval {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for AskForApproval {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        if x is .Structured { value } { std.Json.to_json(value, mut out, mut at) } else { std.json.put_str(mut out, mut at, x.name()) }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_ask_for_approval(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_ask_for_approval(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AskForApproval") }
+}
+
+priv fn read_ask_for_approval(bytes: [u8], mut at: u64, depth: u64) -> AskForApproval fails { std.json.Bad } {
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    if raw.as_str() is .Some(name) { from_name_of_ask_for_approval(name) } else { .Structured { value: raw } }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AsyncUserInputQuestion {
+    pub options: Option<Vec<str>> = .None,
+    pub title: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AudioUserInput {
+    @std.Json(rename: "type") pub tag: str = "audio",
+    pub url: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct AuthRecoveryNotification {
+    pub message: str,
+    pub provider: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(Eq)
+pub enum AutoReviewDecisionSource {
+    Agent,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn AutoReviewDecisionSource.name(x: AutoReviewDecisionSource) -> str {
+    match x {
+        .Agent => "agent",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_auto_review_decision_source(value: str) -> AutoReviewDecisionSource {
+    if value == "agent" { return .Agent }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for AutoReviewDecisionSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for AutoReviewDecisionSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_auto_review_decision_source(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_auto_review_decision_source(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("AutoReviewDecisionSource") }
+}
+
+priv fn read_auto_review_decision_source(bytes: [u8], mut at: u64) -> AutoReviewDecisionSource fails { std.json.Bad } {
+    from_name_of_auto_review_decision_source(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct BlockAgentMessageDisplay {
+    pub mode: str = "block",
+    pub reason: BlockReason,
+    pub version: i64,
+}
+
+@derive(Eq)
+pub enum BlockReason {
+    Protection { value: BlockReason1 },
+    Cyber { value: KindBlockReason },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for BlockReason {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Protection { value } => std.Json.to_json(value, mut out, mut at),
+            .Cyber { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_block_reason(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_block_reason(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("BlockReason") }
+}
+
+priv fn read_block_reason(bytes: [u8], mut at: u64, depth: u64) -> BlockReason fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "kind") ?? ""
+    if tag == "protection" && (try std.json.decode_bytes<BlockReason1>(text)) is .Ok(value) { return .Protection { value: value.clone() } }
+    if tag == "cyber" && (try std.json.decode_bytes<KindBlockReason>(text)) is .Ok(value) { return .Cyber { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct BlockReason1 {
+    pub kind: str = "protection",
+    pub protection_type: str,
+}
+
+@derive(Copy, std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ByteRange {
+    pub end: i64,
+    pub start: i64,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct CancelLoginAccountResponse {
+    pub status: CancelLoginAccountStatus,
+}
+
+@derive(Eq)
+pub enum CancelLoginAccountStatus {
+    Canceled,
+    NotFound,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CancelLoginAccountStatus.name(x: CancelLoginAccountStatus) -> str {
+    match x {
+        .Canceled => "canceled",
+        .NotFound => "notFound",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_cancel_login_account_status(value: str) -> CancelLoginAccountStatus {
+    if value == "canceled" { return .Canceled }
+    if value == "notFound" { return .NotFound }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CancelLoginAccountStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CancelLoginAccountStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_cancel_login_account_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_cancel_login_account_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CancelLoginAccountStatus") }
+}
+
+priv fn read_cancel_login_account_status(bytes: [u8], mut at: u64) -> CancelLoginAccountStatus fails { std.json.Bad } {
+    from_name_of_cancel_login_account_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ChatgptAccount {
+    pub email: Option<str> = .None,
+    pub plan_type: PlanType,
+    @std.Json(rename: "type") pub tag: str = "chatgpt",
+    pub workspace_name: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ChatgptAuthTokensLoginAccountResponse {
+    @std.Json(rename: "type") pub tag: str = "chatgptAuthTokens",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ChatgptDeviceCodeLoginAccountResponse {
+    pub login_id: str,
+    @std.Json(rename: "type") pub tag: str = "chatgptDeviceCode",
+    pub user_code: str,
+    pub verification_url: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ChatgptLoginAccountResponse {
+    pub auth_url: str,
+    pub login_id: str,
+    @std.Json(rename: "type") pub tag: str = "chatgpt",
+}
+
+@derive(Eq)
+pub enum CodexErrorInfo {
+    ContextWindowExceeded,
+    SessionBudgetExceeded,
+    UsageLimitExceeded,
+    ApiKeySpendLimitExceeded,
+    ProjectSpendLimitExceeded,
+    OrganizationSpendLimitExceeded,
+    GatewaySpendLimitExceeded,
+    RateLimitExceeded,
+    FlexUnavailable,
+    ServerOverloaded,
+    ModelNotFound,
+    PolicyCapacityUnavailable,
+    CyberPolicy,
+    BioPolicy,
+    MisalignmentPolicyViolation,
+    TooManyDenials,
+    InternalServerError,
+    Unauthorized,
+    BadRequest,
+    ThreadRollbackFailed,
+    SandboxError,
+    Other,
+    InferenceHookDenied,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+    /// A value that is an object instead of a name.
+    Structured { value: std.json.Value },
+}
+
+/// How the protocol spells it.
+pub fn CodexErrorInfo.name(x: CodexErrorInfo) -> str {
+    match x {
+        .ContextWindowExceeded => "contextWindowExceeded",
+        .SessionBudgetExceeded => "sessionBudgetExceeded",
+        .UsageLimitExceeded => "usageLimitExceeded",
+        .ApiKeySpendLimitExceeded => "apiKeySpendLimitExceeded",
+        .ProjectSpendLimitExceeded => "projectSpendLimitExceeded",
+        .OrganizationSpendLimitExceeded => "organizationSpendLimitExceeded",
+        .GatewaySpendLimitExceeded => "gatewaySpendLimitExceeded",
+        .RateLimitExceeded => "rateLimitExceeded",
+        .FlexUnavailable => "flexUnavailable",
+        .ServerOverloaded => "serverOverloaded",
+        .ModelNotFound => "modelNotFound",
+        .PolicyCapacityUnavailable => "policyCapacityUnavailable",
+        .CyberPolicy => "cyberPolicy",
+        .BioPolicy => "bioPolicy",
+        .MisalignmentPolicyViolation => "misalignmentPolicyViolation",
+        .TooManyDenials => "tooManyDenials",
+        .InternalServerError => "internalServerError",
+        .Unauthorized => "unauthorized",
+        .BadRequest => "badRequest",
+        .ThreadRollbackFailed => "threadRollbackFailed",
+        .SandboxError => "sandboxError",
+        .Other => "other",
+        .InferenceHookDenied => "inferenceHookDenied",
+        .Structured { value } => value.encode(),
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_codex_error_info(value: str) -> CodexErrorInfo {
+    if value == "contextWindowExceeded" { return .ContextWindowExceeded }
+    if value == "sessionBudgetExceeded" { return .SessionBudgetExceeded }
+    if value == "usageLimitExceeded" { return .UsageLimitExceeded }
+    if value == "apiKeySpendLimitExceeded" { return .ApiKeySpendLimitExceeded }
+    if value == "projectSpendLimitExceeded" { return .ProjectSpendLimitExceeded }
+    if value == "organizationSpendLimitExceeded" { return .OrganizationSpendLimitExceeded }
+    if value == "gatewaySpendLimitExceeded" { return .GatewaySpendLimitExceeded }
+    if value == "rateLimitExceeded" { return .RateLimitExceeded }
+    if value == "flexUnavailable" { return .FlexUnavailable }
+    if value == "serverOverloaded" { return .ServerOverloaded }
+    if value == "modelNotFound" { return .ModelNotFound }
+    if value == "policyCapacityUnavailable" { return .PolicyCapacityUnavailable }
+    if value == "cyberPolicy" { return .CyberPolicy }
+    if value == "bioPolicy" { return .BioPolicy }
+    if value == "misalignmentPolicyViolation" { return .MisalignmentPolicyViolation }
+    if value == "tooManyDenials" { return .TooManyDenials }
+    if value == "internalServerError" { return .InternalServerError }
+    if value == "unauthorized" { return .Unauthorized }
+    if value == "badRequest" { return .BadRequest }
+    if value == "threadRollbackFailed" { return .ThreadRollbackFailed }
+    if value == "sandboxError" { return .SandboxError }
+    if value == "other" { return .Other }
+    if value == "inferenceHookDenied" { return .InferenceHookDenied }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CodexErrorInfo {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CodexErrorInfo {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        if x is .Structured { value } { std.Json.to_json(value, mut out, mut at) } else { std.json.put_str(mut out, mut at, x.name()) }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_codex_error_info(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_codex_error_info(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CodexErrorInfo") }
+}
+
+priv fn read_codex_error_info(bytes: [u8], mut at: u64, depth: u64) -> CodexErrorInfo fails { std.json.Bad } {
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    if raw.as_str() is .Some(name) { from_name_of_codex_error_info(name) } else { .Structured { value: raw } }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct CollabAgentState {
+    pub message: Option<str> = .None,
+    pub status: CollabAgentStatus,
+}
+
+@derive(Eq)
+pub enum CollabAgentStatus {
+    PendingInit,
+    Running,
+    Interrupted,
+    Completed,
+    Errored,
+    Shutdown,
+    NotFound,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CollabAgentStatus.name(x: CollabAgentStatus) -> str {
+    match x {
+        .PendingInit => "pendingInit",
+        .Running => "running",
+        .Interrupted => "interrupted",
+        .Completed => "completed",
+        .Errored => "errored",
+        .Shutdown => "shutdown",
+        .NotFound => "notFound",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_collab_agent_status(value: str) -> CollabAgentStatus {
+    if value == "pendingInit" { return .PendingInit }
+    if value == "running" { return .Running }
+    if value == "interrupted" { return .Interrupted }
+    if value == "completed" { return .Completed }
+    if value == "errored" { return .Errored }
+    if value == "shutdown" { return .Shutdown }
+    if value == "notFound" { return .NotFound }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CollabAgentStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CollabAgentStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_collab_agent_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_collab_agent_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CollabAgentStatus") }
+}
+
+priv fn read_collab_agent_status(bytes: [u8], mut at: u64) -> CollabAgentStatus fails { std.json.Bad } {
+    from_name_of_collab_agent_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum CollabAgentTool {
+    SpawnAgent,
+    SendInput,
+    ResumeAgent,
+    Wait,
+    CloseAgent,
+    SendMessage,
+    FollowupTask,
+    InterruptAgent,
+    ListAgents,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CollabAgentTool.name(x: CollabAgentTool) -> str {
+    match x {
+        .SpawnAgent => "spawnAgent",
+        .SendInput => "sendInput",
+        .ResumeAgent => "resumeAgent",
+        .Wait => "wait",
+        .CloseAgent => "closeAgent",
+        .SendMessage => "sendMessage",
+        .FollowupTask => "followupTask",
+        .InterruptAgent => "interruptAgent",
+        .ListAgents => "listAgents",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_collab_agent_tool(value: str) -> CollabAgentTool {
+    if value == "spawnAgent" { return .SpawnAgent }
+    if value == "sendInput" { return .SendInput }
+    if value == "resumeAgent" { return .ResumeAgent }
+    if value == "wait" { return .Wait }
+    if value == "closeAgent" { return .CloseAgent }
+    if value == "sendMessage" { return .SendMessage }
+    if value == "followupTask" { return .FollowupTask }
+    if value == "interruptAgent" { return .InterruptAgent }
+    if value == "listAgents" { return .ListAgents }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CollabAgentTool {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CollabAgentTool {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_collab_agent_tool(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_collab_agent_tool(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CollabAgentTool") }
+}
+
+priv fn read_collab_agent_tool(bytes: [u8], mut at: u64) -> CollabAgentTool fails { std.json.Bad } {
+    from_name_of_collab_agent_tool(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum CollabAgentToolCallStatus {
+    InProgress,
+    Completed,
+    Failed,
+    Interrupted,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CollabAgentToolCallStatus.name(x: CollabAgentToolCallStatus) -> str {
+    match x {
+        .InProgress => "inProgress",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Interrupted => "interrupted",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_collab_agent_tool_call_status(value: str) -> CollabAgentToolCallStatus {
+    if value == "inProgress" { return .InProgress }
+    if value == "completed" { return .Completed }
+    if value == "failed" { return .Failed }
+    if value == "interrupted" { return .Interrupted }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CollabAgentToolCallStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CollabAgentToolCallStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_collab_agent_tool_call_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_collab_agent_tool_call_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CollabAgentToolCallStatus") }
+}
+
+priv fn read_collab_agent_tool_call_status(bytes: [u8], mut at: u64) -> CollabAgentToolCallStatus fails { std.json.Bad } {
+    from_name_of_collab_agent_tool_call_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct CollabAgentToolCallThreadItem {
+    pub agents_states: Map<str, CollabAgentState>,
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub model: Option<str> = .None,
+    pub prompt: Option<str> = .None,
+    pub reasoning_effort: Option<ReasoningEffort> = .None,
+    pub receiver_thread_ids: Vec<str>,
+    pub sender_thread_id: str,
+    pub started_at_ms: Option<i64> = .None,
+    pub status: CollabAgentToolCallStatus,
+    pub tool: CollabAgentTool,
+    @std.Json(rename: "type") pub tag: str = "collabAgentToolCall",
+}
+
+@derive(Eq)
+pub enum CommandAction {
+    Read { value: ReadCommandAction },
+    ListFiles { value: ListFilesCommandAction },
+    Search { value: SearchCommandAction },
+    Unknown { value: UnknownCommandAction },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for CommandAction {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Read { value } => std.Json.to_json(value, mut out, mut at),
+            .ListFiles { value } => std.Json.to_json(value, mut out, mut at),
+            .Search { value } => std.Json.to_json(value, mut out, mut at),
+            .Unknown { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_command_action(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_command_action(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CommandAction") }
+}
+
+priv fn read_command_action(bytes: [u8], mut at: u64, depth: u64) -> CommandAction fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "read" && (try std.json.decode_bytes<ReadCommandAction>(text)) is .Ok(value) { return .Read { value: value.clone() } }
+    if tag == "listFiles" && (try std.json.decode_bytes<ListFilesCommandAction>(text)) is .Ok(value) { return .ListFiles { value: value.clone() } }
+    if tag == "search" && (try std.json.decode_bytes<SearchCommandAction>(text)) is .Ok(value) { return .Search { value: value.clone() } }
+    if tag == "unknown" && (try std.json.decode_bytes<UnknownCommandAction>(text)) is .Ok(value) { return .Unknown { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct CommandExecutionOutputDeltaNotification {
+    pub delta: str,
+    pub item_id: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(Eq)
+pub enum CommandExecutionSource {
+    Agent,
+    UserShell,
+    UnifiedExecStartup,
+    UnifiedExecInteraction,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CommandExecutionSource.name(x: CommandExecutionSource) -> str {
+    match x {
+        .Agent => "agent",
+        .UserShell => "userShell",
+        .UnifiedExecStartup => "unifiedExecStartup",
+        .UnifiedExecInteraction => "unifiedExecInteraction",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_command_execution_source(value: str) -> CommandExecutionSource {
+    if value == "agent" { return .Agent }
+    if value == "userShell" { return .UserShell }
+    if value == "unifiedExecStartup" { return .UnifiedExecStartup }
+    if value == "unifiedExecInteraction" { return .UnifiedExecInteraction }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CommandExecutionSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CommandExecutionSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_command_execution_source(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_command_execution_source(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CommandExecutionSource") }
+}
+
+priv fn read_command_execution_source(bytes: [u8], mut at: u64) -> CommandExecutionSource fails { std.json.Bad } {
+    from_name_of_command_execution_source(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum CommandExecutionStatus {
+    InProgress,
+    Completed,
+    Failed,
+    Declined,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CommandExecutionStatus.name(x: CommandExecutionStatus) -> str {
+    match x {
+        .InProgress => "inProgress",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Declined => "declined",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_command_execution_status(value: str) -> CommandExecutionStatus {
+    if value == "inProgress" { return .InProgress }
+    if value == "completed" { return .Completed }
+    if value == "failed" { return .Failed }
+    if value == "declined" { return .Declined }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CommandExecutionStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CommandExecutionStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_command_execution_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_command_execution_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CommandExecutionStatus") }
+}
+
+priv fn read_command_execution_status(bytes: [u8], mut at: u64) -> CommandExecutionStatus fails { std.json.Bad } {
+    from_name_of_command_execution_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct CommandExecutionThreadItem {
+    pub aggregated_output: Option<str> = .None,
+    pub command: str,
+    pub command_actions: Vec<CommandAction>,
+    pub completed_at_ms: Option<i64> = .None,
+    pub cwd: str,
+    pub duration_ms: Option<i64> = .None,
+    pub exit_code: Option<i64> = .None,
+    pub id: str,
+    pub plugin_id: Option<str> = .None,
+    pub process_id: Option<str> = .None,
+    pub script_path: Option<str> = .None,
+    pub source: Option<CommandExecutionSource> = .Some(.Agent),
+    pub started_at_ms: Option<i64> = .None,
+    pub status: CommandExecutionStatus,
+    @std.Json(rename: "type") pub tag: str = "commandExecution",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct CommandGuardianApprovalReviewAction {
+    pub command: str,
+    pub cwd: str,
+    pub source: GuardianCommandSource,
+    @std.Json(rename: "type") pub tag: str = "command",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ContextCompactedNotification {
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ContextCompactionThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "contextCompaction",
+}
+
+@derive(Eq)
+pub enum CyberAccessProgram {
+    Standard,
+    DaybreakBlue,
+    DaybreakRed,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn CyberAccessProgram.name(x: CyberAccessProgram) -> str {
+    match x {
+        .Standard => "standard",
+        .DaybreakBlue => "daybreakBlue",
+        .DaybreakRed => "daybreakRed",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_cyber_access_program(value: str) -> CyberAccessProgram {
+    if value == "standard" { return .Standard }
+    if value == "daybreakBlue" { return .DaybreakBlue }
+    if value == "daybreakRed" { return .DaybreakRed }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for CyberAccessProgram {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for CyberAccessProgram {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_cyber_access_program(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_cyber_access_program(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("CyberAccessProgram") }
+}
+
+priv fn read_cyber_access_program(bytes: [u8], mut at: u64) -> CyberAccessProgram fails { std.json.Bad } {
+    from_name_of_cyber_access_program(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct DangerFullAccessSandboxPolicy {
+    @std.Json(rename: "type") pub tag: str = "dangerFullAccess",
+}
+
+@derive(Eq)
+pub enum DaybreakAvailability {
+    Available,
+    EnrollmentRequired,
+    UnavailableForModel,
+    Default,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn DaybreakAvailability.name(x: DaybreakAvailability) -> str {
+    match x {
+        .Available => "available",
+        .EnrollmentRequired => "enrollmentRequired",
+        .UnavailableForModel => "unavailableForModel",
+        .Default => "default",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_daybreak_availability(value: str) -> DaybreakAvailability {
+    if value == "available" { return .Available }
+    if value == "enrollmentRequired" { return .EnrollmentRequired }
+    if value == "unavailableForModel" { return .UnavailableForModel }
+    if value == "default" { return .Default }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for DaybreakAvailability {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for DaybreakAvailability {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_daybreak_availability(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_daybreak_availability(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("DaybreakAvailability") }
+}
+
+priv fn read_daybreak_availability(bytes: [u8], mut at: u64) -> DaybreakAvailability fails { std.json.Bad } {
+    from_name_of_daybreak_availability(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct DeletePatchChangeKind {
+    @std.Json(rename: "type") pub tag: str = "delete",
+}
+
+@derive(Eq)
+pub enum DesktopOnboardingEntrypoint {
+    LifeSciences,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn DesktopOnboardingEntrypoint.name(x: DesktopOnboardingEntrypoint) -> str {
+    match x {
+        .LifeSciences => "life_sciences",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_desktop_onboarding_entrypoint(value: str) -> DesktopOnboardingEntrypoint {
+    if value == "life_sciences" { return .LifeSciences }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for DesktopOnboardingEntrypoint {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for DesktopOnboardingEntrypoint {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_desktop_onboarding_entrypoint(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_desktop_onboarding_entrypoint(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("DesktopOnboardingEntrypoint") }
+}
+
+priv fn read_desktop_onboarding_entrypoint(bytes: [u8], mut at: u64) -> DesktopOnboardingEntrypoint fails { std.json.Bad } {
+    from_name_of_desktop_onboarding_entrypoint(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum DynamicToolCallOutputContentItem {
+    InputText { value: InputTextDynamicToolCallOutputContentItem },
+    InputImage { value: InputImageDynamicToolCallOutputContentItem },
+    InputAudio { value: InputAudioDynamicToolCallOutputContentItem },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for DynamicToolCallOutputContentItem {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .InputText { value } => std.Json.to_json(value, mut out, mut at),
+            .InputImage { value } => std.Json.to_json(value, mut out, mut at),
+            .InputAudio { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_dynamic_tool_call_output_content_item(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_dynamic_tool_call_output_content_item(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("DynamicToolCallOutputContentItem") }
+}
+
+priv fn read_dynamic_tool_call_output_content_item(bytes: [u8], mut at: u64, depth: u64) -> DynamicToolCallOutputContentItem fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "inputText" && (try std.json.decode_bytes<InputTextDynamicToolCallOutputContentItem>(text)) is .Ok(value) { return .InputText { value: value.clone() } }
+    if tag == "inputImage" && (try std.json.decode_bytes<InputImageDynamicToolCallOutputContentItem>(text)) is .Ok(value) { return .InputImage { value: value.clone() } }
+    if tag == "inputAudio" && (try std.json.decode_bytes<InputAudioDynamicToolCallOutputContentItem>(text)) is .Ok(value) { return .InputAudio { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(Eq)
+pub enum DynamicToolCallStatus {
+    InProgress,
+    Completed,
+    Failed,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn DynamicToolCallStatus.name(x: DynamicToolCallStatus) -> str {
+    match x {
+        .InProgress => "inProgress",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_dynamic_tool_call_status(value: str) -> DynamicToolCallStatus {
+    if value == "inProgress" { return .InProgress }
+    if value == "completed" { return .Completed }
+    if value == "failed" { return .Failed }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for DynamicToolCallStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for DynamicToolCallStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_dynamic_tool_call_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_dynamic_tool_call_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("DynamicToolCallStatus") }
+}
+
+priv fn read_dynamic_tool_call_status(bytes: [u8], mut at: u64) -> DynamicToolCallStatus fails { std.json.Bad } {
+    from_name_of_dynamic_tool_call_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct DynamicToolCallThreadItem {
+    pub arguments: std.json.Value,
+    pub completed_at_ms: Option<i64> = .None,
+    pub content_items: Option<Vec<DynamicToolCallOutputContentItem>> = .None,
+    pub duration_ms: Option<i64> = .None,
+    pub id: str,
+    @std.Json(rename: "namespace") pub tool_namespace: Option<str> = .None,
+    pub started_at_ms: Option<i64> = .None,
+    pub status: DynamicToolCallStatus,
+    pub success: Option<bool> = .None,
+    pub tool: str,
+    @std.Json(rename: "type") pub tag: str = "dynamicToolCall",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct EnteredReviewModeThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub review: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "enteredReviewMode",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ErrorNotification {
+    pub error: TurnError,
+    pub thread_id: str,
+    pub turn_id: str,
+    pub will_retry: bool,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ExecveGuardianApprovalReviewAction {
+    pub argv: Vec<str>,
+    pub cwd: str,
+    pub program: str,
+    pub source: GuardianCommandSource,
+    @std.Json(rename: "type") pub tag: str = "execve",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ExitedReviewModeThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub review: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "exitedReviewMode",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ExternalSandboxSandboxPolicy {
+    pub network_access: Option<NetworkAccess> = .Some(.Restricted),
+    @std.Json(rename: "type") pub tag: str = "externalSandbox",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileChangeOutputDeltaNotification {
+    pub delta: str,
+    pub item_id: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileChangePatchUpdatedNotification {
+    pub changes: Vec<FileUpdateChange>,
+    pub item_id: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileChangeThreadItem {
+    pub changes: Vec<FileUpdateChange>,
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    pub status: PatchApplyStatus,
+    @std.Json(rename: "type") pub tag: str = "fileChange",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileIdThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub failure: Option<ImageGenerationFailure> = .None,
+    pub generation_id: Option<str> = .None,
+    pub id: str,
+    pub image_metadata: Option<std.json.Value> = .None,
+    pub input_images: Option<Vec<ImageGenerationInputImage>> = .None,
+    pub revised_prompt: Option<str> = .None,
+    pub saved_path: Option<str> = .None,
+    pub started_at_ms: Option<i64> = .None,
+    pub status: str,
+    pub transparent_background: Option<bool> = .None,
+    @std.Json(rename: "type") pub tag: str = "imageGeneration",
+    pub file_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileIdUserInput {
+    pub detail: Option<ImageDetail> = .None,
+    @std.Json(rename: "type") pub tag: str = "image",
+    pub file_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileIdUserInput1 {
+    @std.Json(rename: "type") pub tag: str = "audio",
+    pub file_id: str,
+}
+
+@derive(Eq)
+pub enum FileSystemAccessMode {
+    Read,
+    Write,
+    Deny,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn FileSystemAccessMode.name(x: FileSystemAccessMode) -> str {
+    match x {
+        .Read => "read",
+        .Write => "write",
+        .Deny => "deny",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_file_system_access_mode(value: str) -> FileSystemAccessMode {
+    if value == "read" { return .Read }
+    if value == "write" { return .Write }
+    if value == "deny" { return .Deny }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for FileSystemAccessMode {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for FileSystemAccessMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_file_system_access_mode(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_file_system_access_mode(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("FileSystemAccessMode") }
+}
+
+priv fn read_file_system_access_mode(bytes: [u8], mut at: u64) -> FileSystemAccessMode fails { std.json.Bad } {
+    from_name_of_file_system_access_mode(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum FileSystemPath {
+    Path { value: PathFileSystemPath },
+    GlobPattern { value: GlobPatternFileSystemPath },
+    Special { value: SpecialFileSystemPath },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for FileSystemPath {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Path { value } => std.Json.to_json(value, mut out, mut at),
+            .GlobPattern { value } => std.Json.to_json(value, mut out, mut at),
+            .Special { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_file_system_path(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_file_system_path(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("FileSystemPath") }
+}
+
+priv fn read_file_system_path(bytes: [u8], mut at: u64, depth: u64) -> FileSystemPath fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "path" && (try std.json.decode_bytes<PathFileSystemPath>(text)) is .Ok(value) { return .Path { value: value.clone() } }
+    if tag == "glob_pattern" && (try std.json.decode_bytes<GlobPatternFileSystemPath>(text)) is .Ok(value) { return .GlobPattern { value: value.clone() } }
+    if tag == "special" && (try std.json.decode_bytes<SpecialFileSystemPath>(text)) is .Ok(value) { return .Special { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileSystemSandboxEntry {
+    pub access: FileSystemAccessMode,
+    pub path: FileSystemPath,
+}
+
+@derive(Eq)
+pub enum FileSystemSpecialPath {
+    Root { value: RootFileSystemSpecialPath },
+    Minimal { value: MinimalFileSystemSpecialPath },
+    ProjectRoots { value: KindFileSystemSpecialPath },
+    Tmpdir { value: TmpdirFileSystemSpecialPath },
+    SlashTmp { value: SlashTmpFileSystemSpecialPath },
+    Unknown { value: FileSystemSpecialPath1 },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for FileSystemSpecialPath {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Root { value } => std.Json.to_json(value, mut out, mut at),
+            .Minimal { value } => std.Json.to_json(value, mut out, mut at),
+            .ProjectRoots { value } => std.Json.to_json(value, mut out, mut at),
+            .Tmpdir { value } => std.Json.to_json(value, mut out, mut at),
+            .SlashTmp { value } => std.Json.to_json(value, mut out, mut at),
+            .Unknown { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_file_system_special_path(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_file_system_special_path(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("FileSystemSpecialPath") }
+}
+
+priv fn read_file_system_special_path(bytes: [u8], mut at: u64, depth: u64) -> FileSystemSpecialPath fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "kind") ?? ""
+    if tag == "root" && (try std.json.decode_bytes<RootFileSystemSpecialPath>(text)) is .Ok(value) { return .Root { value: value.clone() } }
+    if tag == "minimal" && (try std.json.decode_bytes<MinimalFileSystemSpecialPath>(text)) is .Ok(value) { return .Minimal { value: value.clone() } }
+    if tag == "project_roots" && (try std.json.decode_bytes<KindFileSystemSpecialPath>(text)) is .Ok(value) { return .ProjectRoots { value: value.clone() } }
+    if tag == "tmpdir" && (try std.json.decode_bytes<TmpdirFileSystemSpecialPath>(text)) is .Ok(value) { return .Tmpdir { value: value.clone() } }
+    if tag == "slash_tmp" && (try std.json.decode_bytes<SlashTmpFileSystemSpecialPath>(text)) is .Ok(value) { return .SlashTmp { value: value.clone() } }
+    if tag == "unknown" && (try std.json.decode_bytes<FileSystemSpecialPath1>(text)) is .Ok(value) { return .Unknown { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileSystemSpecialPath1 {
+    pub kind: str = "unknown",
+    pub path: str,
+    pub subpath: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FileUpdateChange {
+    pub diff: str,
+    pub kind: PatchChangeKind,
+    pub path: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FindInPageWebSearchAction {
+    pub pattern: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "findInPage",
+    pub url: Option<str> = .None,
+}
+
+@derive(Eq)
+pub enum FunctionCallOutputKind {
+    ToolResult,
+    Delegation,
+    Automation,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn FunctionCallOutputKind.name(x: FunctionCallOutputKind) -> str {
+    match x {
+        .ToolResult => "toolResult",
+        .Delegation => "delegation",
+        .Automation => "automation",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_function_call_output_kind(value: str) -> FunctionCallOutputKind {
+    if value == "toolResult" { return .ToolResult }
+    if value == "delegation" { return .Delegation }
+    if value == "automation" { return .Automation }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for FunctionCallOutputKind {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for FunctionCallOutputKind {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_function_call_output_kind(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_function_call_output_kind(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("FunctionCallOutputKind") }
+}
+
+priv fn read_function_call_output_kind(bytes: [u8], mut at: u64) -> FunctionCallOutputKind fails { std.json.Bad } {
+    from_name_of_function_call_output_kind(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct FunctionCallOutputThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub is_steer: Option<bool> = .None,
+    pub kind: Option<FunctionCallOutputKind> = .None,
+    pub name: str,
+    @std.Json(rename: "namespace") pub tool_namespace: Option<str> = .None,
+    pub output: std.json.Value,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "functionCallOutput",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct GcpAccount {
+    @std.Json(rename: "type") pub tag: str = "gcp",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct GetAccountResponse {
+    pub account: Option<Account> = .None,
+    pub requires_openai_auth: bool,
+    pub user_id: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct GitInfo {
+    pub branch: Option<str> = .None,
+    pub origin_url: Option<str> = .None,
+    pub sha: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct GlobPatternFileSystemPath {
+    pub pattern: str,
+    @std.Json(rename: "type") pub tag: str = "glob_pattern",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct GuardianApprovalReview {
+    pub rationale: Option<str> = .None,
+    pub risk_level: Option<GuardianRiskLevel> = .None,
+    pub status: GuardianApprovalReviewStatus,
+    pub user_authorization: Option<GuardianUserAuthorization> = .None,
+}
+
+@derive(Eq)
+pub enum GuardianApprovalReviewAction {
+    Command { value: CommandGuardianApprovalReviewAction },
+    Execve { value: ExecveGuardianApprovalReviewAction },
+    WriteStdin { value: WriteStdinGuardianApprovalReviewAction },
+    ApplyPatch { value: ApplyPatchGuardianApprovalReviewAction },
+    NetworkAccess { value: NetworkAccessGuardianApprovalReviewAction },
+    McpToolCall { value: McpToolCallGuardianApprovalReviewAction },
+    RequestPermissions { value: RequestPermissionsGuardianApprovalReviewAction },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for GuardianApprovalReviewAction {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Command { value } => std.Json.to_json(value, mut out, mut at),
+            .Execve { value } => std.Json.to_json(value, mut out, mut at),
+            .WriteStdin { value } => std.Json.to_json(value, mut out, mut at),
+            .ApplyPatch { value } => std.Json.to_json(value, mut out, mut at),
+            .NetworkAccess { value } => std.Json.to_json(value, mut out, mut at),
+            .McpToolCall { value } => std.Json.to_json(value, mut out, mut at),
+            .RequestPermissions { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_guardian_approval_review_action(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_guardian_approval_review_action(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("GuardianApprovalReviewAction") }
+}
+
+priv fn read_guardian_approval_review_action(bytes: [u8], mut at: u64, depth: u64) -> GuardianApprovalReviewAction fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "command" && (try std.json.decode_bytes<CommandGuardianApprovalReviewAction>(text)) is .Ok(value) { return .Command { value: value.clone() } }
+    if tag == "execve" && (try std.json.decode_bytes<ExecveGuardianApprovalReviewAction>(text)) is .Ok(value) { return .Execve { value: value.clone() } }
+    if tag == "writeStdin" && (try std.json.decode_bytes<WriteStdinGuardianApprovalReviewAction>(text)) is .Ok(value) { return .WriteStdin { value: value.clone() } }
+    if tag == "applyPatch" && (try std.json.decode_bytes<ApplyPatchGuardianApprovalReviewAction>(text)) is .Ok(value) { return .ApplyPatch { value: value.clone() } }
+    if tag == "networkAccess" && (try std.json.decode_bytes<NetworkAccessGuardianApprovalReviewAction>(text)) is .Ok(value) { return .NetworkAccess { value: value.clone() } }
+    if tag == "mcpToolCall" && (try std.json.decode_bytes<McpToolCallGuardianApprovalReviewAction>(text)) is .Ok(value) { return .McpToolCall { value: value.clone() } }
+    if tag == "requestPermissions" && (try std.json.decode_bytes<RequestPermissionsGuardianApprovalReviewAction>(text)) is .Ok(value) { return .RequestPermissions { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(Eq)
+pub enum GuardianApprovalReviewStatus {
+    InProgress,
+    Approved,
+    Denied,
+    TimedOut,
+    Aborted,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn GuardianApprovalReviewStatus.name(x: GuardianApprovalReviewStatus) -> str {
+    match x {
+        .InProgress => "inProgress",
+        .Approved => "approved",
+        .Denied => "denied",
+        .TimedOut => "timedOut",
+        .Aborted => "aborted",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_guardian_approval_review_status(value: str) -> GuardianApprovalReviewStatus {
+    if value == "inProgress" { return .InProgress }
+    if value == "approved" { return .Approved }
+    if value == "denied" { return .Denied }
+    if value == "timedOut" { return .TimedOut }
+    if value == "aborted" { return .Aborted }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for GuardianApprovalReviewStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for GuardianApprovalReviewStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_guardian_approval_review_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_guardian_approval_review_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("GuardianApprovalReviewStatus") }
+}
+
+priv fn read_guardian_approval_review_status(bytes: [u8], mut at: u64) -> GuardianApprovalReviewStatus fails { std.json.Bad } {
+    from_name_of_guardian_approval_review_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum GuardianCommandSource {
+    Shell,
+    UnifiedExec,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn GuardianCommandSource.name(x: GuardianCommandSource) -> str {
+    match x {
+        .Shell => "shell",
+        .UnifiedExec => "unifiedExec",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_guardian_command_source(value: str) -> GuardianCommandSource {
+    if value == "shell" { return .Shell }
+    if value == "unifiedExec" { return .UnifiedExec }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for GuardianCommandSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for GuardianCommandSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_guardian_command_source(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_guardian_command_source(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("GuardianCommandSource") }
+}
+
+priv fn read_guardian_command_source(bytes: [u8], mut at: u64) -> GuardianCommandSource fails { std.json.Bad } {
+    from_name_of_guardian_command_source(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum GuardianRiskLevel {
+    Low,
+    Medium,
+    High,
+    Critical,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn GuardianRiskLevel.name(x: GuardianRiskLevel) -> str {
+    match x {
+        .Low => "low",
+        .Medium => "medium",
+        .High => "high",
+        .Critical => "critical",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_guardian_risk_level(value: str) -> GuardianRiskLevel {
+    if value == "low" { return .Low }
+    if value == "medium" { return .Medium }
+    if value == "high" { return .High }
+    if value == "critical" { return .Critical }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for GuardianRiskLevel {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for GuardianRiskLevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_guardian_risk_level(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_guardian_risk_level(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("GuardianRiskLevel") }
+}
+
+priv fn read_guardian_risk_level(bytes: [u8], mut at: u64) -> GuardianRiskLevel fails { std.json.Bad } {
+    from_name_of_guardian_risk_level(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum GuardianUserAuthorization {
+    Unknown,
+    Low,
+    Medium,
+    High,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn GuardianUserAuthorization.name(x: GuardianUserAuthorization) -> str {
+    match x {
+        .Unknown => "unknown",
+        .Low => "low",
+        .Medium => "medium",
+        .High => "high",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_guardian_user_authorization(value: str) -> GuardianUserAuthorization {
+    if value == "unknown" { return .Unknown }
+    if value == "low" { return .Low }
+    if value == "medium" { return .Medium }
+    if value == "high" { return .High }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for GuardianUserAuthorization {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for GuardianUserAuthorization {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_guardian_user_authorization(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_guardian_user_authorization(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("GuardianUserAuthorization") }
+}
+
+priv fn read_guardian_user_authorization(bytes: [u8], mut at: u64) -> GuardianUserAuthorization fails { std.json.Bad } {
+    from_name_of_guardian_user_authorization(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum HelplineSubject {
+    Answer,
+    Prompt,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HelplineSubject.name(x: HelplineSubject) -> str {
+    match x {
+        .Answer => "answer",
+        .Prompt => "prompt",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_helpline_subject(value: str) -> HelplineSubject {
+    if value == "answer" { return .Answer }
+    if value == "prompt" { return .Prompt }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HelplineSubject {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HelplineSubject {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_helpline_subject(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_helpline_subject(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HelplineSubject") }
+}
+
+priv fn read_helpline_subject(bytes: [u8], mut at: u64) -> HelplineSubject fails { std.json.Bad } {
+    from_name_of_helpline_subject(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HideAgentMessageDisplay {
+    pub mode: str = "hide",
+    pub replacement: AnswerReplacement,
+    pub version: i64,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HookCompletedNotification {
+    pub run: HookRunSummary,
+    pub thread_id: str,
+    pub turn_id: Option<str> = .None,
+}
+
+@derive(Eq)
+pub enum HookEventName {
+    PreModelRequest,
+    PostModelRequest,
+    PreToolUse,
+    PermissionRequest,
+    PostToolUse,
+    PreCompact,
+    PostCompact,
+    SessionStart,
+    SessionEnd,
+    UserPromptSubmit,
+    SubagentStart,
+    SubagentStop,
+    Stop,
+    Interrupt,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookEventName.name(x: HookEventName) -> str {
+    match x {
+        .PreModelRequest => "preModelRequest",
+        .PostModelRequest => "postModelRequest",
+        .PreToolUse => "preToolUse",
+        .PermissionRequest => "permissionRequest",
+        .PostToolUse => "postToolUse",
+        .PreCompact => "preCompact",
+        .PostCompact => "postCompact",
+        .SessionStart => "sessionStart",
+        .SessionEnd => "sessionEnd",
+        .UserPromptSubmit => "userPromptSubmit",
+        .SubagentStart => "subagentStart",
+        .SubagentStop => "subagentStop",
+        .Stop => "stop",
+        .Interrupt => "interrupt",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_event_name(value: str) -> HookEventName {
+    if value == "preModelRequest" { return .PreModelRequest }
+    if value == "postModelRequest" { return .PostModelRequest }
+    if value == "preToolUse" { return .PreToolUse }
+    if value == "permissionRequest" { return .PermissionRequest }
+    if value == "postToolUse" { return .PostToolUse }
+    if value == "preCompact" { return .PreCompact }
+    if value == "postCompact" { return .PostCompact }
+    if value == "sessionStart" { return .SessionStart }
+    if value == "sessionEnd" { return .SessionEnd }
+    if value == "userPromptSubmit" { return .UserPromptSubmit }
+    if value == "subagentStart" { return .SubagentStart }
+    if value == "subagentStop" { return .SubagentStop }
+    if value == "stop" { return .Stop }
+    if value == "interrupt" { return .Interrupt }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookEventName {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookEventName {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_event_name(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_event_name(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookEventName") }
+}
+
+priv fn read_hook_event_name(bytes: [u8], mut at: u64) -> HookEventName fails { std.json.Bad } {
+    from_name_of_hook_event_name(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum HookExecutionMode {
+    Sync,
+    Async,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookExecutionMode.name(x: HookExecutionMode) -> str {
+    match x {
+        .Sync => "sync",
+        .Async => "async",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_execution_mode(value: str) -> HookExecutionMode {
+    if value == "sync" { return .Sync }
+    if value == "async" { return .Async }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookExecutionMode {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookExecutionMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_execution_mode(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_execution_mode(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookExecutionMode") }
+}
+
+priv fn read_hook_execution_mode(bytes: [u8], mut at: u64) -> HookExecutionMode fails { std.json.Bad } {
+    from_name_of_hook_execution_mode(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum HookHandlerType {
+    Command,
+    McpTool,
+    Prompt,
+    Agent,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookHandlerType.name(x: HookHandlerType) -> str {
+    match x {
+        .Command => "command",
+        .McpTool => "mcpTool",
+        .Prompt => "prompt",
+        .Agent => "agent",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_handler_type(value: str) -> HookHandlerType {
+    if value == "command" { return .Command }
+    if value == "mcpTool" { return .McpTool }
+    if value == "prompt" { return .Prompt }
+    if value == "agent" { return .Agent }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookHandlerType {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookHandlerType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_handler_type(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_handler_type(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookHandlerType") }
+}
+
+priv fn read_hook_handler_type(bytes: [u8], mut at: u64) -> HookHandlerType fails { std.json.Bad } {
+    from_name_of_hook_handler_type(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HookOutputEntry {
+    pub kind: HookOutputEntryKind,
+    pub text: str,
+}
+
+@derive(Eq)
+pub enum HookOutputEntryKind {
+    Warning,
+    Stop,
+    Feedback,
+    Context,
+    Error,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookOutputEntryKind.name(x: HookOutputEntryKind) -> str {
+    match x {
+        .Warning => "warning",
+        .Stop => "stop",
+        .Feedback => "feedback",
+        .Context => "context",
+        .Error => "error",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_output_entry_kind(value: str) -> HookOutputEntryKind {
+    if value == "warning" { return .Warning }
+    if value == "stop" { return .Stop }
+    if value == "feedback" { return .Feedback }
+    if value == "context" { return .Context }
+    if value == "error" { return .Error }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookOutputEntryKind {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookOutputEntryKind {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_output_entry_kind(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_output_entry_kind(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookOutputEntryKind") }
+}
+
+priv fn read_hook_output_entry_kind(bytes: [u8], mut at: u64) -> HookOutputEntryKind fails { std.json.Bad } {
+    from_name_of_hook_output_entry_kind(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HookPromptFragment {
+    pub hook_run_id: str,
+    pub text: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HookPromptThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub fragments: Vec<HookPromptFragment>,
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "hookPrompt",
+}
+
+@derive(Eq)
+pub enum HookRunStatus {
+    Running,
+    Completed,
+    Failed,
+    Blocked,
+    Stopped,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookRunStatus.name(x: HookRunStatus) -> str {
+    match x {
+        .Running => "running",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Blocked => "blocked",
+        .Stopped => "stopped",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_run_status(value: str) -> HookRunStatus {
+    if value == "running" { return .Running }
+    if value == "completed" { return .Completed }
+    if value == "failed" { return .Failed }
+    if value == "blocked" { return .Blocked }
+    if value == "stopped" { return .Stopped }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookRunStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookRunStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_run_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_run_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookRunStatus") }
+}
+
+priv fn read_hook_run_status(bytes: [u8], mut at: u64) -> HookRunStatus fails { std.json.Bad } {
+    from_name_of_hook_run_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HookRunSummary {
+    pub completed_at: Option<i64> = .None,
+    pub display_order: i64,
+    pub duration_ms: Option<i64> = .None,
+    pub entries: Vec<HookOutputEntry>,
+    pub event_name: HookEventName,
+    pub execution_mode: HookExecutionMode,
+    pub handler_type: HookHandlerType,
+    pub id: str,
+    pub scope: HookScope,
+    pub source: Option<HookSource> = .Some(.Unknown),
+    pub source_path: str,
+    pub started_at: i64,
+    pub status: HookRunStatus,
+    pub status_message: Option<str> = .None,
+}
+
+@derive(Eq)
+pub enum HookScope {
+    Thread,
+    Turn,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookScope.name(x: HookScope) -> str {
+    match x {
+        .Thread => "thread",
+        .Turn => "turn",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_scope(value: str) -> HookScope {
+    if value == "thread" { return .Thread }
+    if value == "turn" { return .Turn }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookScope {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookScope {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_scope(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_scope(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookScope") }
+}
+
+priv fn read_hook_scope(bytes: [u8], mut at: u64) -> HookScope fails { std.json.Bad } {
+    from_name_of_hook_scope(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum HookSource {
+    System,
+    User,
+    Project,
+    Mdm,
+    SessionFlags,
+    Plugin,
+    CloudRequirements,
+    CloudManagedConfig,
+    LegacyManagedConfigFile,
+    LegacyManagedConfigMdm,
+    Unknown,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn HookSource.name(x: HookSource) -> str {
+    match x {
+        .System => "system",
+        .User => "user",
+        .Project => "project",
+        .Mdm => "mdm",
+        .SessionFlags => "sessionFlags",
+        .Plugin => "plugin",
+        .CloudRequirements => "cloudRequirements",
+        .CloudManagedConfig => "cloudManagedConfig",
+        .LegacyManagedConfigFile => "legacyManagedConfigFile",
+        .LegacyManagedConfigMdm => "legacyManagedConfigMdm",
+        .Unknown => "unknown",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_hook_source(value: str) -> HookSource {
+    if value == "system" { return .System }
+    if value == "user" { return .User }
+    if value == "project" { return .Project }
+    if value == "mdm" { return .Mdm }
+    if value == "sessionFlags" { return .SessionFlags }
+    if value == "plugin" { return .Plugin }
+    if value == "cloudRequirements" { return .CloudRequirements }
+    if value == "cloudManagedConfig" { return .CloudManagedConfig }
+    if value == "legacyManagedConfigFile" { return .LegacyManagedConfigFile }
+    if value == "legacyManagedConfigMdm" { return .LegacyManagedConfigMdm }
+    if value == "unknown" { return .Unknown }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for HookSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for HookSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_hook_source(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_hook_source(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("HookSource") }
+}
+
+priv fn read_hook_source(bytes: [u8], mut at: u64) -> HookSource fails { std.json.Bad } {
+    from_name_of_hook_source(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct HookStartedNotification {
+    pub run: HookRunSummary,
+    pub thread_id: str,
+    pub turn_id: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct IdleThreadStatus {
+    @std.Json(rename: "type") pub tag: str = "idle",
+}
+
+@derive(Eq)
+pub enum ImageDetail {
+    Auto,
+    Low,
+    High,
+    Original,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ImageDetail.name(x: ImageDetail) -> str {
+    match x {
+        .Auto => "auto",
+        .Low => "low",
+        .High => "high",
+        .Original => "original",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_image_detail(value: str) -> ImageDetail {
+    if value == "auto" { return .Auto }
+    if value == "low" { return .Low }
+    if value == "high" { return .High }
+    if value == "original" { return .Original }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ImageDetail {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ImageDetail {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_image_detail(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_image_detail(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ImageDetail") }
+}
+
+priv fn read_image_detail(bytes: [u8], mut at: u64) -> ImageDetail fails { std.json.Bad } {
+    from_name_of_image_detail(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum ImageGenerationFailure {
+    UsageLimitExceeded { value: UsageLimitExceededImageGenerationFailure },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for ImageGenerationFailure {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .UsageLimitExceeded { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_image_generation_failure(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_image_generation_failure(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ImageGenerationFailure") }
+}
+
+priv fn read_image_generation_failure(bytes: [u8], mut at: u64, depth: u64) -> ImageGenerationFailure fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "usageLimitExceeded" && (try std.json.decode_bytes<UsageLimitExceededImageGenerationFailure>(text)) is .Ok(value) { return .UsageLimitExceeded { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ImageGenerationInputImage {
+    pub path: str,
+    pub sha256: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ImageUserInput {
+    pub detail: Option<ImageDetail> = .None,
+    @std.Json(rename: "type") pub tag: str = "image",
+    pub url: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ImageViewThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub path: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "imageView",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct InputAudioDynamicToolCallOutputContentItem {
+    pub audio_url: str,
+    @std.Json(rename: "type") pub tag: str = "inputAudio",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct InputImageDynamicToolCallOutputContentItem {
+    pub image_url: str,
+    @std.Json(rename: "type") pub tag: str = "inputImage",
+}
+
+@derive(Eq)
+pub enum InputModality {
+    Text,
+    Image,
+    Audio,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn InputModality.name(x: InputModality) -> str {
+    match x {
+        .Text => "text",
+        .Image => "image",
+        .Audio => "audio",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_input_modality(value: str) -> InputModality {
+    if value == "text" { return .Text }
+    if value == "image" { return .Image }
+    if value == "audio" { return .Audio }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for InputModality {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for InputModality {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_input_modality(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_input_modality(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("InputModality") }
+}
+
+priv fn read_input_modality(bytes: [u8], mut at: u64) -> InputModality fails { std.json.Bad } {
+    from_name_of_input_modality(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct InputTextDynamicToolCallOutputContentItem {
+    pub text: str,
+    @std.Json(rename: "type") pub tag: str = "inputText",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ItemCompletedNotification {
+    pub completed_at_ms: i64,
+    pub content_token_count: Option<i64> = .None,
+    pub item: ThreadItem,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ItemGuardianApprovalReviewCompletedNotification {
+    pub action: GuardianApprovalReviewAction,
+    pub completed_at_ms: i64,
+    pub decision_source: AutoReviewDecisionSource,
+    pub review: GuardianApprovalReview,
+    pub review_id: str,
+    pub started_at_ms: i64,
+    pub target_item_id: Option<str> = .None,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ItemGuardianApprovalReviewStartedNotification {
+    pub action: GuardianApprovalReviewAction,
+    pub review: GuardianApprovalReview,
+    pub review_id: str,
+    pub started_at_ms: i64,
+    pub target_item_id: Option<str> = .None,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ItemStartedNotification {
+    pub item: ThreadItem,
+    pub started_at_ms: i64,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct KindBlockReason {
+    pub kind: str = "cyber",
+    pub trusted_access: Option<bool> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct KindFileSystemSpecialPath {
+    pub kind: str = "project_roots",
+    pub subpath: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ListFilesCommandAction {
+    pub command: str,
+    pub path: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "listFiles",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct LocalAudioUserInput {
+    pub path: str,
+    @std.Json(rename: "type") pub tag: str = "localAudio",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct LocalImageUserInput {
+    pub detail: Option<ImageDetail> = .None,
+    pub path: str,
+    @std.Json(rename: "type") pub tag: str = "localImage",
+}
+
+@derive(Eq)
+pub enum LoginAccountResponse {
+    ApiKey { value: ApiKeyLoginAccountResponse },
+    Chatgpt { value: ChatgptLoginAccountResponse },
+    ChatgptDeviceCode { value: ChatgptDeviceCodeLoginAccountResponse },
+    ChatgptAuthTokens { value: ChatgptAuthTokensLoginAccountResponse },
+    AmazonBedrock { value: AmazonBedrockLoginAccountResponse },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for LoginAccountResponse {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .ApiKey { value } => std.Json.to_json(value, mut out, mut at),
+            .Chatgpt { value } => std.Json.to_json(value, mut out, mut at),
+            .ChatgptDeviceCode { value } => std.Json.to_json(value, mut out, mut at),
+            .ChatgptAuthTokens { value } => std.Json.to_json(value, mut out, mut at),
+            .AmazonBedrock { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_login_account_response(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_login_account_response(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("LoginAccountResponse") }
+}
+
+priv fn read_login_account_response(bytes: [u8], mut at: u64, depth: u64) -> LoginAccountResponse fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "apiKey" && (try std.json.decode_bytes<ApiKeyLoginAccountResponse>(text)) is .Ok(value) { return .ApiKey { value: value.clone() } }
+    if tag == "chatgpt" && (try std.json.decode_bytes<ChatgptLoginAccountResponse>(text)) is .Ok(value) { return .Chatgpt { value: value.clone() } }
+    if tag == "chatgptDeviceCode" && (try std.json.decode_bytes<ChatgptDeviceCodeLoginAccountResponse>(text)) is .Ok(value) { return .ChatgptDeviceCode { value: value.clone() } }
+    if tag == "chatgptAuthTokens" && (try std.json.decode_bytes<ChatgptAuthTokensLoginAccountResponse>(text)) is .Ok(value) { return .ChatgptAuthTokens { value: value.clone() } }
+    if tag == "amazonBedrock" && (try std.json.decode_bytes<AmazonBedrockLoginAccountResponse>(text)) is .Ok(value) { return .AmazonBedrock { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(Eq)
+pub enum McpAppDisplayMode {
+    Inline,
+    Fullscreen,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn McpAppDisplayMode.name(x: McpAppDisplayMode) -> str {
+    match x {
+        .Inline => "inline",
+        .Fullscreen => "fullscreen",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_mcp_app_display_mode(value: str) -> McpAppDisplayMode {
+    if value == "inline" { return .Inline }
+    if value == "fullscreen" { return .Fullscreen }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for McpAppDisplayMode {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for McpAppDisplayMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_mcp_app_display_mode(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_mcp_app_display_mode(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("McpAppDisplayMode") }
+}
+
+priv fn read_mcp_app_display_mode(bytes: [u8], mut at: u64) -> McpAppDisplayMode fails { std.json.Bad } {
+    from_name_of_mcp_app_display_mode(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpAppUi {
+    pub preferred_model_display_mode: McpAppDisplayMode,
+    pub resource_uri: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpToolCallAppContext {
+    pub action_name: Option<str> = .None,
+    pub app_name: Option<str> = .None,
+    pub connector_id: str,
+    pub link_id: Option<str> = .None,
+    pub resource_uri: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpToolCallError {
+    pub message: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpToolCallGuardianApprovalReviewAction {
+    pub connector_id: Option<str> = .None,
+    pub connector_name: Option<str> = .None,
+    pub server: str,
+    pub tool_name: str,
+    pub tool_title: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "mcpToolCall",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpToolCallProgressNotification {
+    pub item_id: str,
+    pub message: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpToolCallResult {
+    @std.Json(rename: "_meta") pub field_meta: Option<std.json.Value> = .None,
+    pub content: Vec<std.json.Value>,
+    pub structured_content: Option<std.json.Value> = .None,
+}
+
+@derive(Eq)
+pub enum McpToolCallStatus {
+    InProgress,
+    Completed,
+    Failed,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn McpToolCallStatus.name(x: McpToolCallStatus) -> str {
+    match x {
+        .InProgress => "inProgress",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_mcp_tool_call_status(value: str) -> McpToolCallStatus {
+    if value == "inProgress" { return .InProgress }
+    if value == "completed" { return .Completed }
+    if value == "failed" { return .Failed }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for McpToolCallStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for McpToolCallStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_mcp_tool_call_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_mcp_tool_call_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("McpToolCallStatus") }
+}
+
+priv fn read_mcp_tool_call_status(bytes: [u8], mut at: u64) -> McpToolCallStatus fails { std.json.Bad } {
+    from_name_of_mcp_tool_call_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct McpToolCallThreadItem {
+    pub app_context: Option<McpToolCallAppContext> = .None,
+    pub arguments: std.json.Value,
+    pub completed_at_ms: Option<i64> = .None,
+    pub duration_ms: Option<i64> = .None,
+    pub environment_id: Option<str> = .None,
+    pub error: Option<McpToolCallError> = .None,
+    pub id: str,
+    pub mcp_app_resource_uri: Option<str> = .None,
+    pub mcp_app_ui: Option<McpAppUi> = .None,
+    pub plugin_id: Option<str> = .None,
+    pub read_only_hint: Option<bool> = .None,
+    pub result: Option<McpToolCallResult> = .None,
+    pub server: str,
+    pub started_at_ms: Option<i64> = .None,
+    pub status: McpToolCallStatus,
+    pub tool: str,
+    @std.Json(rename: "type") pub tag: str = "mcpToolCall",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MemoryCitation {
+    pub entries: Vec<MemoryCitationEntry>,
+    pub thread_ids: Vec<str>,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MemoryCitationEntry {
+    pub line_end: i64,
+    pub line_start: i64,
+    pub note: str,
+    pub path: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MentionUserInput {
+    pub name: str,
+    pub path: str,
+    @std.Json(rename: "type") pub tag: str = "mention",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MessageFileEnvironment {
+    pub cwd: Option<str> = .None,
+    pub environment_id: str,
+    pub workspace_roots: Vec<str>,
+}
+
+@derive(Eq)
+pub enum MessagePhase {
+    Commentary,
+    PartialAnswer,
+    FinalAnswer,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn MessagePhase.name(x: MessagePhase) -> str {
+    match x {
+        .Commentary => "commentary",
+        .PartialAnswer => "partial_answer",
+        .FinalAnswer => "final_answer",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_message_phase(value: str) -> MessagePhase {
+    if value == "commentary" { return .Commentary }
+    if value == "partial_answer" { return .PartialAnswer }
+    if value == "final_answer" { return .FinalAnswer }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for MessagePhase {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for MessagePhase {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_message_phase(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_message_phase(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("MessagePhase") }
+}
+
+priv fn read_message_phase(bytes: [u8], mut at: u64) -> MessagePhase fails { std.json.Bad } {
+    from_name_of_message_phase(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MinimalFileSystemSpecialPath {
+    pub kind: str = "minimal",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MisalignmentErrorDetails {
+    pub detailed_explanation: Option<str> = .None,
+    pub error_type: Option<str> = .None,
+    pub review_target: Option<str> = .None,
+    pub steer: Option<MisalignmentSteer> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct MisalignmentSteer {
+    pub message: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct Model {
+    pub additional_speed_tiers: Option<Vec<str>> = .Some([]),
+    pub availability_nux: Option<ModelAvailabilityNux> = .None,
+    pub available_access_programs: Option<ModelAccessPrograms> = .None,
+    pub default_reasoning_effort: ReasoningEffort,
+    pub default_service_tier: Option<str> = .None,
+    pub description: str,
+    pub display_name: str,
+    pub hidden: bool,
+    pub id: str,
+    pub input_modalities: Option<Vec<InputModality>> = .None,
+    pub is_default: bool,
+    pub model: str,
+    pub model_specialty: Option<str> = .None,
+    pub multi_agent_version: Option<MultiAgentVersion> = .None,
+    pub service_tiers: Option<Vec<ModelServiceTier>> = .Some([]),
+    pub supported_reasoning_efforts: Vec<ReasoningEffortOption>,
+    pub supports_personality: Option<bool> = .Some(false),
+    pub upgrade: Option<str> = .None,
+    pub upgrade_info: Option<ModelUpgradeInfo> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelAccessPrograms {
+    pub cyber: Vec<CyberAccessProgram>,
+    pub daybreak_availability: Option<DaybreakAvailability> = .Some(.Default),
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelAvailabilityNux {
+    pub message: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelListResponse {
+    pub data: Vec<Model>,
+    pub next_cursor: Option<str> = .None,
+}
+
+@derive(Eq)
+pub enum ModelRerouteReason {
+    HighRiskCyberActivity,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ModelRerouteReason.name(x: ModelRerouteReason) -> str {
+    match x {
+        .HighRiskCyberActivity => "highRiskCyberActivity",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_model_reroute_reason(value: str) -> ModelRerouteReason {
+    if value == "highRiskCyberActivity" { return .HighRiskCyberActivity }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ModelRerouteReason {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ModelRerouteReason {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_model_reroute_reason(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_model_reroute_reason(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ModelRerouteReason") }
+}
+
+priv fn read_model_reroute_reason(bytes: [u8], mut at: u64) -> ModelRerouteReason fails { std.json.Bad } {
+    from_name_of_model_reroute_reason(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelReroutedNotification {
+    pub from_model: str,
+    pub reason: ModelRerouteReason,
+    pub thread_id: str,
+    pub to_model: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelSafetyBufferingUpdatedNotification {
+    pub faster_model: Option<str> = .None,
+    pub model: str,
+    pub reasons: Vec<str>,
+    pub show_buffering_ui: bool,
+    pub thread_id: str,
+    pub turn_id: str,
+    pub use_cases: Vec<str>,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelServiceTier {
+    pub description: str,
+    pub id: str,
+    pub name: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelUpgradeInfo {
+    pub migration_markdown: Option<str> = .None,
+    pub model: str,
+    pub model_link: Option<str> = .None,
+    pub retirement_at: Option<i64> = .None,
+    pub upgrade_copy: Option<str> = .None,
+}
+
+@derive(Eq)
+pub enum ModelVerification {
+    TrustedAccessForCyber,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ModelVerification.name(x: ModelVerification) -> str {
+    match x {
+        .TrustedAccessForCyber => "trustedAccessForCyber",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_model_verification(value: str) -> ModelVerification {
+    if value == "trustedAccessForCyber" { return .TrustedAccessForCyber }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ModelVerification {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ModelVerification {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_model_verification(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_model_verification(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ModelVerification") }
+}
+
+priv fn read_model_verification(bytes: [u8], mut at: u64) -> ModelVerification fails { std.json.Bad } {
+    from_name_of_model_verification(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ModelVerificationNotification {
+    pub thread_id: str,
+    pub turn_id: str,
+    pub verifications: Vec<ModelVerification>,
+}
+
+@derive(Eq)
+pub enum MultiAgentVersion {
+    Disabled,
+    V1,
+    V2,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn MultiAgentVersion.name(x: MultiAgentVersion) -> str {
+    match x {
+        .Disabled => "disabled",
+        .V1 => "v1",
+        .V2 => "v2",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_multi_agent_version(value: str) -> MultiAgentVersion {
+    if value == "disabled" { return .Disabled }
+    if value == "v1" { return .V1 }
+    if value == "v2" { return .V2 }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for MultiAgentVersion {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for MultiAgentVersion {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_multi_agent_version(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_multi_agent_version(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("MultiAgentVersion") }
+}
+
+priv fn read_multi_agent_version(bytes: [u8], mut at: u64) -> MultiAgentVersion fails { std.json.Bad } {
+    from_name_of_multi_agent_version(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum NetworkAccess {
+    Restricted,
+    Enabled,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn NetworkAccess.name(x: NetworkAccess) -> str {
+    match x {
+        .Restricted => "restricted",
+        .Enabled => "enabled",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_network_access(value: str) -> NetworkAccess {
+    if value == "restricted" { return .Restricted }
+    if value == "enabled" { return .Enabled }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for NetworkAccess {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for NetworkAccess {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_network_access(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_network_access(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("NetworkAccess") }
+}
+
+priv fn read_network_access(bytes: [u8], mut at: u64) -> NetworkAccess fails { std.json.Bad } {
+    from_name_of_network_access(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct NetworkAccessGuardianApprovalReviewAction {
+    pub host: str,
+    pub port: i64,
+    pub protocol: NetworkApprovalProtocol,
+    pub target: str,
+    @std.Json(rename: "type") pub tag: str = "networkAccess",
+}
+
+@derive(Eq)
+pub enum NetworkApprovalProtocol {
+    Http,
+    Https,
+    Socks5Tcp,
+    Socks5Udp,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn NetworkApprovalProtocol.name(x: NetworkApprovalProtocol) -> str {
+    match x {
+        .Http => "http",
+        .Https => "https",
+        .Socks5Tcp => "socks5Tcp",
+        .Socks5Udp => "socks5Udp",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_network_approval_protocol(value: str) -> NetworkApprovalProtocol {
+    if value == "http" { return .Http }
+    if value == "https" { return .Https }
+    if value == "socks5Tcp" { return .Socks5Tcp }
+    if value == "socks5Udp" { return .Socks5Udp }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for NetworkApprovalProtocol {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for NetworkApprovalProtocol {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_network_approval_protocol(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_network_approval_protocol(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("NetworkApprovalProtocol") }
+}
+
+priv fn read_network_approval_protocol(bytes: [u8], mut at: u64) -> NetworkApprovalProtocol fails { std.json.Bad } {
+    from_name_of_network_approval_protocol(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct NotLoadedThreadStatus {
+    @std.Json(rename: "type") pub tag: str = "notLoaded",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct OpenPageWebSearchAction {
+    @std.Json(rename: "type") pub tag: str = "openPage",
+    pub url: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct OtherWebSearchAction {
+    @std.Json(rename: "type") pub tag: str = "other",
+}
+
+@derive(Eq)
+pub enum PatchApplyStatus {
+    InProgress,
+    Completed,
+    Failed,
+    Declined,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn PatchApplyStatus.name(x: PatchApplyStatus) -> str {
+    match x {
+        .InProgress => "inProgress",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Declined => "declined",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_patch_apply_status(value: str) -> PatchApplyStatus {
+    if value == "inProgress" { return .InProgress }
+    if value == "completed" { return .Completed }
+    if value == "failed" { return .Failed }
+    if value == "declined" { return .Declined }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for PatchApplyStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for PatchApplyStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_patch_apply_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_patch_apply_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("PatchApplyStatus") }
+}
+
+priv fn read_patch_apply_status(bytes: [u8], mut at: u64) -> PatchApplyStatus fails { std.json.Bad } {
+    from_name_of_patch_apply_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum PatchChangeKind {
+    Add { value: AddPatchChangeKind },
+    Delete { value: DeletePatchChangeKind },
+    Update { value: UpdatePatchChangeKind },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for PatchChangeKind {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Add { value } => std.Json.to_json(value, mut out, mut at),
+            .Delete { value } => std.Json.to_json(value, mut out, mut at),
+            .Update { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_patch_change_kind(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_patch_change_kind(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("PatchChangeKind") }
+}
+
+priv fn read_patch_change_kind(bytes: [u8], mut at: u64, depth: u64) -> PatchChangeKind fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "add" && (try std.json.decode_bytes<AddPatchChangeKind>(text)) is .Ok(value) { return .Add { value: value.clone() } }
+    if tag == "delete" && (try std.json.decode_bytes<DeletePatchChangeKind>(text)) is .Ok(value) { return .Delete { value: value.clone() } }
+    if tag == "update" && (try std.json.decode_bytes<UpdatePatchChangeKind>(text)) is .Ok(value) { return .Update { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct PathFileSystemPath {
+    pub path: str,
+    @std.Json(rename: "type") pub tag: str = "path",
+}
+
+@derive(Eq)
+pub enum Personality {
+    None,
+    Friendly,
+    Pragmatic,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn Personality.name(x: Personality) -> str {
+    match x {
+        .None => "none",
+        .Friendly => "friendly",
+        .Pragmatic => "pragmatic",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_personality(value: str) -> Personality {
+    if value == "none" { return .None }
+    if value == "friendly" { return .Friendly }
+    if value == "pragmatic" { return .Pragmatic }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for Personality {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for Personality {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_personality(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_personality(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("Personality") }
+}
+
+priv fn read_personality(bytes: [u8], mut at: u64) -> Personality fails { std.json.Bad } {
+    from_name_of_personality(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct PlanDeltaNotification {
+    pub delta: str,
+    pub item_id: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct PlanThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    pub text: str,
+    @std.Json(rename: "type") pub tag: str = "plan",
+}
+
+@derive(Eq)
+pub enum PlanType {
+    Free,
+    Go,
+    Plus,
+    Pro,
+    Prolite,
+    Promax,
+    Team,
+    SelfServeBusinessProlite,
+    SelfServeBusinessUsageBased,
+    Business,
+    Ent26,
+    HcConsumption,
+    Law,
+    Finserv,
+    EnterpriseCbpAutomation,
+    EnterpriseCbpUsageBased,
+    Enterprise,
+    Edu,
+    EduPlus,
+    EduPro,
+    Sci,
+    SciPlus,
+    Unknown,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn PlanType.name(x: PlanType) -> str {
+    match x {
+        .Free => "free",
+        .Go => "go",
+        .Plus => "plus",
+        .Pro => "pro",
+        .Prolite => "prolite",
+        .Promax => "promax",
+        .Team => "team",
+        .SelfServeBusinessProlite => "self_serve_business_prolite",
+        .SelfServeBusinessUsageBased => "self_serve_business_usage_based",
+        .Business => "business",
+        .Ent26 => "ent26",
+        .HcConsumption => "hc_consumption",
+        .Law => "law",
+        .Finserv => "finserv",
+        .EnterpriseCbpAutomation => "enterprise_cbp_automation",
+        .EnterpriseCbpUsageBased => "enterprise_cbp_usage_based",
+        .Enterprise => "enterprise",
+        .Edu => "edu",
+        .EduPlus => "edu_plus",
+        .EduPro => "edu_pro",
+        .Sci => "sci",
+        .SciPlus => "sci_plus",
+        .Unknown => "unknown",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_plan_type(value: str) -> PlanType {
+    if value == "free" { return .Free }
+    if value == "go" { return .Go }
+    if value == "plus" { return .Plus }
+    if value == "pro" { return .Pro }
+    if value == "prolite" { return .Prolite }
+    if value == "promax" { return .Promax }
+    if value == "team" { return .Team }
+    if value == "self_serve_business_prolite" { return .SelfServeBusinessProlite }
+    if value == "self_serve_business_usage_based" { return .SelfServeBusinessUsageBased }
+    if value == "business" { return .Business }
+    if value == "ent26" { return .Ent26 }
+    if value == "hc_consumption" { return .HcConsumption }
+    if value == "law" { return .Law }
+    if value == "finserv" { return .Finserv }
+    if value == "enterprise_cbp_automation" { return .EnterpriseCbpAutomation }
+    if value == "enterprise_cbp_usage_based" { return .EnterpriseCbpUsageBased }
+    if value == "enterprise" { return .Enterprise }
+    if value == "edu" { return .Edu }
+    if value == "edu_plus" { return .EduPlus }
+    if value == "edu_pro" { return .EduPro }
+    if value == "sci" { return .Sci }
+    if value == "sci_plus" { return .SciPlus }
+    if value == "unknown" { return .Unknown }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for PlanType {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for PlanType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_plan_type(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_plan_type(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("PlanType") }
+}
+
+priv fn read_plan_type(bytes: [u8], mut at: u64) -> PlanType fails { std.json.Bad } {
+    from_name_of_plan_type(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct PromptWellbeingResult {
+    pub input_item_id: str,
+    pub labels: Vec<str>,
+    pub scores: Map<str, f64>,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReadCommandAction {
+    pub command: str,
+    pub name: str,
+    pub path: str,
+    @std.Json(rename: "type") pub tag: str = "read",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReadOnlySandboxPolicy {
+    pub network_access: Option<bool> = .Some(false),
+    @std.Json(rename: "type") pub tag: str = "readOnly",
+}
+
+@derive(Eq)
+pub enum ReasoningEffort {
+    None,
+    Minimal,
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+    Ultra,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ReasoningEffort.name(x: ReasoningEffort) -> str {
+    match x {
+        .None => "none",
+        .Minimal => "minimal",
+        .Low => "low",
+        .Medium => "medium",
+        .High => "high",
+        .Xhigh => "xhigh",
+        .Max => "max",
+        .Ultra => "ultra",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_reasoning_effort(value: str) -> ReasoningEffort {
+    if value == "none" { return .None }
+    if value == "minimal" { return .Minimal }
+    if value == "low" { return .Low }
+    if value == "medium" { return .Medium }
+    if value == "high" { return .High }
+    if value == "xhigh" { return .Xhigh }
+    if value == "max" { return .Max }
+    if value == "ultra" { return .Ultra }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ReasoningEffort {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ReasoningEffort {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_reasoning_effort(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_reasoning_effort(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ReasoningEffort") }
+}
+
+priv fn read_reasoning_effort(bytes: [u8], mut at: u64) -> ReasoningEffort fails { std.json.Bad } {
+    from_name_of_reasoning_effort(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReasoningEffortOption {
+    pub description: str,
+    pub reasoning_effort: ReasoningEffort,
+}
+
+@derive(Eq)
+pub enum ReasoningSummary {
+    Auto,
+    Concise,
+    Detailed,
+    None,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ReasoningSummary.name(x: ReasoningSummary) -> str {
+    match x {
+        .Auto => "auto",
+        .Concise => "concise",
+        .Detailed => "detailed",
+        .None => "none",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_reasoning_summary(value: str) -> ReasoningSummary {
+    if value == "auto" { return .Auto }
+    if value == "concise" { return .Concise }
+    if value == "detailed" { return .Detailed }
+    if value == "none" { return .None }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ReasoningSummary {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ReasoningSummary {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_reasoning_summary(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_reasoning_summary(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ReasoningSummary") }
+}
+
+priv fn read_reasoning_summary(bytes: [u8], mut at: u64) -> ReasoningSummary fails { std.json.Bad } {
+    from_name_of_reasoning_summary(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReasoningSummaryPartAddedNotification {
+    pub item_id: str,
+    pub summary_index: i64,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReasoningSummaryTextDeltaNotification {
+    pub delta: str,
+    pub item_id: str,
+    pub summary_index: i64,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReasoningTextDeltaNotification {
+    pub content_index: i64,
+    pub delta: str,
+    pub item_id: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ReasoningThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub content: Option<Vec<str>> = .Some([]),
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    pub summary: Option<Vec<str>> = .Some([]),
+    @std.Json(rename: "type") pub tag: str = "reasoning",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct RequestPermissionProfile {
+    pub file_system: Option<AdditionalFileSystemPermissions> = .None,
+    pub network: Option<AdditionalNetworkPermissions> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct RequestPermissionsGuardianApprovalReviewAction {
+    pub permissions: RequestPermissionProfile,
+    pub reason: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "requestPermissions",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ResultThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub failure: Option<ImageGenerationFailure> = .None,
+    pub generation_id: Option<str> = .None,
+    pub id: str,
+    pub image_metadata: Option<std.json.Value> = .None,
+    pub input_images: Option<Vec<ImageGenerationInputImage>> = .None,
+    pub revised_prompt: Option<str> = .None,
+    pub saved_path: Option<str> = .None,
+    pub started_at_ms: Option<i64> = .None,
+    pub status: str,
+    pub transparent_background: Option<bool> = .None,
+    @std.Json(rename: "type") pub tag: str = "imageGeneration",
+    pub result: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct RootFileSystemSpecialPath {
+    pub kind: str = "root",
+}
+
+@derive(Eq)
+pub enum SandboxMode {
+    ReadOnly,
+    WorkspaceWrite,
+    DangerFullAccess,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn SandboxMode.name(x: SandboxMode) -> str {
+    match x {
+        .ReadOnly => "read-only",
+        .WorkspaceWrite => "workspace-write",
+        .DangerFullAccess => "danger-full-access",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_sandbox_mode(value: str) -> SandboxMode {
+    if value == "read-only" { return .ReadOnly }
+    if value == "workspace-write" { return .WorkspaceWrite }
+    if value == "danger-full-access" { return .DangerFullAccess }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for SandboxMode {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for SandboxMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_sandbox_mode(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_sandbox_mode(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("SandboxMode") }
+}
+
+priv fn read_sandbox_mode(bytes: [u8], mut at: u64) -> SandboxMode fails { std.json.Bad } {
+    from_name_of_sandbox_mode(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum SandboxPolicy {
+    DangerFullAccess { value: DangerFullAccessSandboxPolicy },
+    ReadOnly { value: ReadOnlySandboxPolicy },
+    ExternalSandbox { value: ExternalSandboxSandboxPolicy },
+    WorkspaceWrite { value: WorkspaceWriteSandboxPolicy },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for SandboxPolicy {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .DangerFullAccess { value } => std.Json.to_json(value, mut out, mut at),
+            .ReadOnly { value } => std.Json.to_json(value, mut out, mut at),
+            .ExternalSandbox { value } => std.Json.to_json(value, mut out, mut at),
+            .WorkspaceWrite { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_sandbox_policy(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_sandbox_policy(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("SandboxPolicy") }
+}
+
+priv fn read_sandbox_policy(bytes: [u8], mut at: u64, depth: u64) -> SandboxPolicy fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "dangerFullAccess" && (try std.json.decode_bytes<DangerFullAccessSandboxPolicy>(text)) is .Ok(value) { return .DangerFullAccess { value: value.clone() } }
+    if tag == "readOnly" && (try std.json.decode_bytes<ReadOnlySandboxPolicy>(text)) is .Ok(value) { return .ReadOnly { value: value.clone() } }
+    if tag == "externalSandbox" && (try std.json.decode_bytes<ExternalSandboxSandboxPolicy>(text)) is .Ok(value) { return .ExternalSandbox { value: value.clone() } }
+    if tag == "workspaceWrite" && (try std.json.decode_bytes<WorkspaceWriteSandboxPolicy>(text)) is .Ok(value) { return .WorkspaceWrite { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SearchCommandAction {
+    pub command: str,
+    pub path: Option<str> = .None,
+    pub query: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "search",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SearchWebSearchAction {
+    pub queries: Option<Vec<str>> = .None,
+    pub query: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "search",
+}
+
+@derive(Eq)
+pub enum SessionSource {
+    Cli,
+    Vscode,
+    Exec,
+    AppServer,
+    Unknown,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+    /// A value that is an object instead of a name.
+    Structured { value: std.json.Value },
+}
+
+/// How the protocol spells it.
+pub fn SessionSource.name(x: SessionSource) -> str {
+    match x {
+        .Cli => "cli",
+        .Vscode => "vscode",
+        .Exec => "exec",
+        .AppServer => "appServer",
+        .Unknown => "unknown",
+        .Structured { value } => value.encode(),
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_session_source(value: str) -> SessionSource {
+    if value == "cli" { return .Cli }
+    if value == "vscode" { return .Vscode }
+    if value == "exec" { return .Exec }
+    if value == "appServer" { return .AppServer }
+    if value == "unknown" { return .Unknown }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for SessionSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for SessionSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        if x is .Structured { value } { std.Json.to_json(value, mut out, mut at) } else { std.json.put_str(mut out, mut at, x.name()) }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_session_source(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_session_source(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("SessionSource") }
+}
+
+priv fn read_session_source(bytes: [u8], mut at: u64, depth: u64) -> SessionSource fails { std.json.Bad } {
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    if raw.as_str() is .Some(name) { from_name_of_session_source(name) } else { .Structured { value: raw } }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ShowAgentMessageDisplay {
+    pub annotation: Option<AnswerAnnotation> = .None,
+    pub mode: str = "show",
+    pub trusted_contacts: TrustedContacts,
+    pub version: i64,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SkillUserInput {
+    pub name: str,
+    pub path: str,
+    @std.Json(rename: "type") pub tag: str = "skill",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SlashTmpFileSystemSpecialPath {
+    pub kind: str = "slash_tmp",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SleepThreadItem {
+    pub completed_at_ms: Option<i64> = .None,
+    pub duration_ms: i64,
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "sleep",
+}
+
+@derive(Eq)
+pub enum SortDirection {
+    Asc,
+    Desc,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn SortDirection.name(x: SortDirection) -> str {
+    match x {
+        .Asc => "asc",
+        .Desc => "desc",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_sort_direction(value: str) -> SortDirection {
+    if value == "asc" { return .Asc }
+    if value == "desc" { return .Desc }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for SortDirection {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for SortDirection {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_sort_direction(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_sort_direction(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("SortDirection") }
+}
+
+priv fn read_sort_direction(bytes: [u8], mut at: u64) -> SortDirection fails { std.json.Bad } {
+    from_name_of_sort_direction(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SpecialFileSystemPath {
+    @std.Json(rename: "type") pub tag: str = "special",
+    pub value: FileSystemSpecialPath,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct StrictReviewRequiredNotification {
+    pub started_at_ms: i64,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(Eq)
+pub enum SubAgentActivityKind {
+    Started,
+    Interacted,
+    Interrupted,
+    Completed,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn SubAgentActivityKind.name(x: SubAgentActivityKind) -> str {
+    match x {
+        .Started => "started",
+        .Interacted => "interacted",
+        .Interrupted => "interrupted",
+        .Completed => "completed",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_sub_agent_activity_kind(value: str) -> SubAgentActivityKind {
+    if value == "started" { return .Started }
+    if value == "interacted" { return .Interacted }
+    if value == "interrupted" { return .Interrupted }
+    if value == "completed" { return .Completed }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for SubAgentActivityKind {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for SubAgentActivityKind {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_sub_agent_activity_kind(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_sub_agent_activity_kind(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("SubAgentActivityKind") }
+}
+
+priv fn read_sub_agent_activity_kind(bytes: [u8], mut at: u64) -> SubAgentActivityKind fails { std.json.Bad } {
+    from_name_of_sub_agent_activity_kind(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SubAgentActivityThreadItem {
+    pub agent_path: str,
+    pub agent_thread_id: str,
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub kind: SubAgentActivityKind,
+    pub model: Option<str> = .None,
+    pub reasoning_effort: Option<ReasoningEffort> = .None,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "subAgentActivity",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct SystemErrorThreadStatus {
+    @std.Json(rename: "type") pub tag: str = "systemError",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TerminalInteractionNotification {
+    pub item_id: str,
+    pub process_id: str,
+    pub stdin: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TextElement {
+    pub byte_range: ByteRange,
+    pub placeholder: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TextUserInput {
+    pub text: str,
+    @std.Json(rename: "text_elements") pub text_elements: Option<Vec<TextElement>> = .Some([]),
+    @std.Json(rename: "type") pub tag: str = "text",
+}
+
+@derive(Eq)
+pub enum ThreadActiveFlag {
+    WaitingOnApproval,
+    WaitingOnUserInput,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadActiveFlag.name(x: ThreadActiveFlag) -> str {
+    match x {
+        .WaitingOnApproval => "waitingOnApproval",
+        .WaitingOnUserInput => "waitingOnUserInput",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_active_flag(value: str) -> ThreadActiveFlag {
+    if value == "waitingOnApproval" { return .WaitingOnApproval }
+    if value == "waitingOnUserInput" { return .WaitingOnUserInput }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadActiveFlag {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadActiveFlag {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_active_flag(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_active_flag(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadActiveFlag") }
+}
+
+priv fn read_thread_active_flag(bytes: [u8], mut at: u64) -> ThreadActiveFlag fails { std.json.Bad } {
+    from_name_of_thread_active_flag(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Copy, std.Json, Eq)
+pub struct ThreadArchiveResponse {}
+
+@derive(Copy, std.Json, Eq)
+pub struct ThreadCompactStartResponse {}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadGoal {
+    pub created_at: i64,
+    pub objective: str,
+    pub status: ThreadGoalStatus,
+    pub thread_id: str,
+    pub time_used_seconds: i64,
+    pub token_budget: Option<i64> = .None,
+    pub tokens_used: i64,
+    pub updated_at: i64,
+}
+
+@derive(Eq)
+pub enum ThreadGoalStatus {
+    Active,
+    Paused,
+    Blocked,
+    UsageLimited,
+    BudgetLimited,
+    Complete,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadGoalStatus.name(x: ThreadGoalStatus) -> str {
+    match x {
+        .Active => "active",
+        .Paused => "paused",
+        .Blocked => "blocked",
+        .UsageLimited => "usageLimited",
+        .BudgetLimited => "budgetLimited",
+        .Complete => "complete",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_goal_status(value: str) -> ThreadGoalStatus {
+    if value == "active" { return .Active }
+    if value == "paused" { return .Paused }
+    if value == "blocked" { return .Blocked }
+    if value == "usageLimited" { return .UsageLimited }
+    if value == "budgetLimited" { return .BudgetLimited }
+    if value == "complete" { return .Complete }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadGoalStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadGoalStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_goal_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_goal_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadGoalStatus") }
+}
+
+priv fn read_thread_goal_status(bytes: [u8], mut at: u64) -> ThreadGoalStatus fails { std.json.Bad } {
+    from_name_of_thread_goal_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadGoalUpdatedNotification {
+    pub goal: ThreadGoal,
+    pub thread_id: str,
+    pub turn_id: Option<str> = .None,
+}
+
+@derive(Eq)
+pub enum ThreadHistoryMode {
+    Legacy,
+    Paginated,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadHistoryMode.name(x: ThreadHistoryMode) -> str {
+    match x {
+        .Legacy => "legacy",
+        .Paginated => "paginated",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_history_mode(value: str) -> ThreadHistoryMode {
+    if value == "legacy" { return .Legacy }
+    if value == "paginated" { return .Paginated }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadHistoryMode {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadHistoryMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_history_mode(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_history_mode(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadHistoryMode") }
+}
+
+priv fn read_thread_history_mode(bytes: [u8], mut at: u64) -> ThreadHistoryMode fails { std.json.Bad } {
+    from_name_of_thread_history_mode(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum ThreadItem {
+    UserMessage { value: UserMessageThreadItem },
+    HookPrompt { value: HookPromptThreadItem },
+    AgentMessage { value: AgentMessageThreadItem },
+    FunctionCallOutput { value: FunctionCallOutputThreadItem },
+    Plan { value: PlanThreadItem },
+    Reasoning { value: ReasoningThreadItem },
+    CommandExecution { value: CommandExecutionThreadItem },
+    FileChange { value: FileChangeThreadItem },
+    McpToolCall { value: McpToolCallThreadItem },
+    DynamicToolCall { value: DynamicToolCallThreadItem },
+    CollabAgentToolCall { value: CollabAgentToolCallThreadItem },
+    SubAgentActivity { value: SubAgentActivityThreadItem },
+    WebSearch { value: WebSearchThreadItem },
+    ImageView { value: ImageViewThreadItem },
+    Sleep { value: SleepThreadItem },
+    ImageGenerationFileId { value: FileIdThreadItem },
+    ImageGenerationResult { value: ResultThreadItem },
+    EnteredReviewMode { value: EnteredReviewModeThreadItem },
+    ExitedReviewMode { value: ExitedReviewModeThreadItem },
+    ContextCompaction { value: ContextCompactionThreadItem },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for ThreadItem {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .UserMessage { value } => std.Json.to_json(value, mut out, mut at),
+            .HookPrompt { value } => std.Json.to_json(value, mut out, mut at),
+            .AgentMessage { value } => std.Json.to_json(value, mut out, mut at),
+            .FunctionCallOutput { value } => std.Json.to_json(value, mut out, mut at),
+            .Plan { value } => std.Json.to_json(value, mut out, mut at),
+            .Reasoning { value } => std.Json.to_json(value, mut out, mut at),
+            .CommandExecution { value } => std.Json.to_json(value, mut out, mut at),
+            .FileChange { value } => std.Json.to_json(value, mut out, mut at),
+            .McpToolCall { value } => std.Json.to_json(value, mut out, mut at),
+            .DynamicToolCall { value } => std.Json.to_json(value, mut out, mut at),
+            .CollabAgentToolCall { value } => std.Json.to_json(value, mut out, mut at),
+            .SubAgentActivity { value } => std.Json.to_json(value, mut out, mut at),
+            .WebSearch { value } => std.Json.to_json(value, mut out, mut at),
+            .ImageView { value } => std.Json.to_json(value, mut out, mut at),
+            .Sleep { value } => std.Json.to_json(value, mut out, mut at),
+            .ImageGenerationFileId { value } => std.Json.to_json(value, mut out, mut at),
+            .ImageGenerationResult { value } => std.Json.to_json(value, mut out, mut at),
+            .EnteredReviewMode { value } => std.Json.to_json(value, mut out, mut at),
+            .ExitedReviewMode { value } => std.Json.to_json(value, mut out, mut at),
+            .ContextCompaction { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_item(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_thread_item(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadItem") }
+}
+
+priv fn read_thread_item(bytes: [u8], mut at: u64, depth: u64) -> ThreadItem fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "userMessage" && (try std.json.decode_bytes<UserMessageThreadItem>(text)) is .Ok(value) { return .UserMessage { value: value.clone() } }
+    if tag == "hookPrompt" && (try std.json.decode_bytes<HookPromptThreadItem>(text)) is .Ok(value) { return .HookPrompt { value: value.clone() } }
+    if tag == "agentMessage" && (try std.json.decode_bytes<AgentMessageThreadItem>(text)) is .Ok(value) { return .AgentMessage { value: value.clone() } }
+    if tag == "functionCallOutput" && (try std.json.decode_bytes<FunctionCallOutputThreadItem>(text)) is .Ok(value) { return .FunctionCallOutput { value: value.clone() } }
+    if tag == "plan" && (try std.json.decode_bytes<PlanThreadItem>(text)) is .Ok(value) { return .Plan { value: value.clone() } }
+    if tag == "reasoning" && (try std.json.decode_bytes<ReasoningThreadItem>(text)) is .Ok(value) { return .Reasoning { value: value.clone() } }
+    if tag == "commandExecution" && (try std.json.decode_bytes<CommandExecutionThreadItem>(text)) is .Ok(value) { return .CommandExecution { value: value.clone() } }
+    if tag == "fileChange" && (try std.json.decode_bytes<FileChangeThreadItem>(text)) is .Ok(value) { return .FileChange { value: value.clone() } }
+    if tag == "mcpToolCall" && (try std.json.decode_bytes<McpToolCallThreadItem>(text)) is .Ok(value) { return .McpToolCall { value: value.clone() } }
+    if tag == "dynamicToolCall" && (try std.json.decode_bytes<DynamicToolCallThreadItem>(text)) is .Ok(value) { return .DynamicToolCall { value: value.clone() } }
+    if tag == "collabAgentToolCall" && (try std.json.decode_bytes<CollabAgentToolCallThreadItem>(text)) is .Ok(value) { return .CollabAgentToolCall { value: value.clone() } }
+    if tag == "subAgentActivity" && (try std.json.decode_bytes<SubAgentActivityThreadItem>(text)) is .Ok(value) { return .SubAgentActivity { value: value.clone() } }
+    if tag == "webSearch" && (try std.json.decode_bytes<WebSearchThreadItem>(text)) is .Ok(value) { return .WebSearch { value: value.clone() } }
+    if tag == "imageView" && (try std.json.decode_bytes<ImageViewThreadItem>(text)) is .Ok(value) { return .ImageView { value: value.clone() } }
+    if tag == "sleep" && (try std.json.decode_bytes<SleepThreadItem>(text)) is .Ok(value) { return .Sleep { value: value.clone() } }
+    if tag == "imageGeneration" && (try std.json.decode_bytes<FileIdThreadItem>(text)) is .Ok(value) { return .ImageGenerationFileId { value: value.clone() } }
+    if tag == "imageGeneration" && (try std.json.decode_bytes<ResultThreadItem>(text)) is .Ok(value) { return .ImageGenerationResult { value: value.clone() } }
+    if tag == "enteredReviewMode" && (try std.json.decode_bytes<EnteredReviewModeThreadItem>(text)) is .Ok(value) { return .EnteredReviewMode { value: value.clone() } }
+    if tag == "exitedReviewMode" && (try std.json.decode_bytes<ExitedReviewModeThreadItem>(text)) is .Ok(value) { return .ExitedReviewMode { value: value.clone() } }
+    if tag == "contextCompaction" && (try std.json.decode_bytes<ContextCompactionThreadItem>(text)) is .Ok(value) { return .ContextCompaction { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadListResponse {
+    pub backwards_cursor: Option<str> = .None,
+    pub data: Vec<ThreadRecord>,
+    pub next_cursor: Option<str> = .None,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadReadResponse {
+    pub thread: ThreadRecord,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadRecord {
+    pub agent_nickname: Option<str> = .None,
+    pub agent_role: Option<str> = .None,
+    pub cli_version: str,
+    pub created_at: i64,
+    pub cwd: str,
+    pub ephemeral: bool,
+    pub forked_from_id: Option<str> = .None,
+    pub git_info: Option<GitInfo> = .None,
+    pub history_mode: Option<ThreadHistoryMode> = .Some(.Legacy),
+    pub id: str,
+    pub model: Option<str> = .None,
+    pub model_provider: str,
+    pub name: Option<str> = .None,
+    pub originator: Option<str> = .None,
+    pub parent_thread_id: Option<str> = .None,
+    pub path: Option<str> = .None,
+    pub preview: str,
+    pub project_id: Option<str> = .None,
+    pub reasoning_effort: Option<ReasoningEffort> = .None,
+    pub recency_at: Option<i64> = .None,
+    pub section: Option<ThreadSection> = .None,
+    pub section_entered_at: Option<i64> = .None,
+    pub session_id: str,
+    pub source: SessionSource,
+    pub status: ThreadStatus,
+    pub thread_source: Option<ThreadSource> = .None,
+    pub turns: Vec<Turn>,
+    pub updated_at: i64,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadSection {
+    pub appearance: Option<ThreadSectionAppearance> = .None,
+    pub id: str,
+    pub name: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadSectionAppearance {
+    pub color: Option<str> = .None,
+    pub icon: Option<str> = .None,
+}
+
+@derive(Copy, std.Json, Eq)
+pub struct ThreadSetNameResponse {}
+
+@derive(Eq)
+pub enum ThreadSortKey {
+    CreatedAt,
+    UpdatedAt,
+    RecencyAt,
+    SectionPosition,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadSortKey.name(x: ThreadSortKey) -> str {
+    match x {
+        .CreatedAt => "created_at",
+        .UpdatedAt => "updated_at",
+        .RecencyAt => "recency_at",
+        .SectionPosition => "section_position",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_sort_key(value: str) -> ThreadSortKey {
+    if value == "created_at" { return .CreatedAt }
+    if value == "updated_at" { return .UpdatedAt }
+    if value == "recency_at" { return .RecencyAt }
+    if value == "section_position" { return .SectionPosition }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadSortKey {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadSortKey {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_sort_key(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_sort_key(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadSortKey") }
+}
+
+priv fn read_thread_sort_key(bytes: [u8], mut at: u64) -> ThreadSortKey fails { std.json.Bad } {
+    from_name_of_thread_sort_key(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum ThreadSource {
+    User,
+    Subagent,
+    MemoryConsolidation,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadSource.name(x: ThreadSource) -> str {
+    match x {
+        .User => "user",
+        .Subagent => "subagent",
+        .MemoryConsolidation => "memory_consolidation",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_source(value: str) -> ThreadSource {
+    if value == "user" { return .User }
+    if value == "subagent" { return .Subagent }
+    if value == "memory_consolidation" { return .MemoryConsolidation }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_source(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_source(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadSource") }
+}
+
+priv fn read_thread_source(bytes: [u8], mut at: u64) -> ThreadSource fails { std.json.Bad } {
+    from_name_of_thread_source(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum ThreadSourceKind {
+    Cli,
+    Vscode,
+    Exec,
+    AppServer,
+    SubAgent,
+    SubAgentReview,
+    SubAgentCompact,
+    SubAgentThreadSpawn,
+    SubAgentOther,
+    Unknown,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadSourceKind.name(x: ThreadSourceKind) -> str {
+    match x {
+        .Cli => "cli",
+        .Vscode => "vscode",
+        .Exec => "exec",
+        .AppServer => "appServer",
+        .SubAgent => "subAgent",
+        .SubAgentReview => "subAgentReview",
+        .SubAgentCompact => "subAgentCompact",
+        .SubAgentThreadSpawn => "subAgentThreadSpawn",
+        .SubAgentOther => "subAgentOther",
+        .Unknown => "unknown",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_source_kind(value: str) -> ThreadSourceKind {
+    if value == "cli" { return .Cli }
+    if value == "vscode" { return .Vscode }
+    if value == "exec" { return .Exec }
+    if value == "appServer" { return .AppServer }
+    if value == "subAgent" { return .SubAgent }
+    if value == "subAgentReview" { return .SubAgentReview }
+    if value == "subAgentCompact" { return .SubAgentCompact }
+    if value == "subAgentThreadSpawn" { return .SubAgentThreadSpawn }
+    if value == "subAgentOther" { return .SubAgentOther }
+    if value == "unknown" { return .Unknown }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadSourceKind {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadSourceKind {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_source_kind(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_source_kind(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadSourceKind") }
+}
+
+priv fn read_thread_source_kind(bytes: [u8], mut at: u64) -> ThreadSourceKind fails { std.json.Bad } {
+    from_name_of_thread_source_kind(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum ThreadStartSource {
+    Startup,
+    Clear,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn ThreadStartSource.name(x: ThreadStartSource) -> str {
+    match x {
+        .Startup => "startup",
+        .Clear => "clear",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_thread_start_source(value: str) -> ThreadStartSource {
+    if value == "startup" { return .Startup }
+    if value == "clear" { return .Clear }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for ThreadStartSource {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for ThreadStartSource {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_start_source(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_thread_start_source(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadStartSource") }
+}
+
+priv fn read_thread_start_source(bytes: [u8], mut at: u64) -> ThreadStartSource fails { std.json.Bad } {
+    from_name_of_thread_start_source(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(Eq)
+pub enum ThreadStatus {
+    NotLoaded { value: NotLoadedThreadStatus },
+    Idle { value: IdleThreadStatus },
+    SystemError { value: SystemErrorThreadStatus },
+    Active { value: ActiveThreadStatus },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for ThreadStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .NotLoaded { value } => std.Json.to_json(value, mut out, mut at),
+            .Idle { value } => std.Json.to_json(value, mut out, mut at),
+            .SystemError { value } => std.Json.to_json(value, mut out, mut at),
+            .Active { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_thread_status(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_thread_status(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("ThreadStatus") }
+}
+
+priv fn read_thread_status(bytes: [u8], mut at: u64, depth: u64) -> ThreadStatus fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "notLoaded" && (try std.json.decode_bytes<NotLoadedThreadStatus>(text)) is .Ok(value) { return .NotLoaded { value: value.clone() } }
+    if tag == "idle" && (try std.json.decode_bytes<IdleThreadStatus>(text)) is .Ok(value) { return .Idle { value: value.clone() } }
+    if tag == "systemError" && (try std.json.decode_bytes<SystemErrorThreadStatus>(text)) is .Ok(value) { return .SystemError { value: value.clone() } }
+    if tag == "active" && (try std.json.decode_bytes<ActiveThreadStatus>(text)) is .Ok(value) { return .Active { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadTokenUsage {
+    pub last: TokenUsageBreakdown,
+    pub model_context_window: Option<i64> = .None,
+    pub total: TokenUsageBreakdown,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct ThreadTokenUsageUpdatedNotification {
+    pub thread_id: str,
+    pub token_usage: ThreadTokenUsage,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TmpdirFileSystemSpecialPath {
+    pub kind: str = "tmpdir",
+}
+
+@derive(Copy, std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TokenUsageBreakdown {
+    pub cache_write_input_tokens: Option<i64> = .Some(0),
+    pub cached_input_tokens: i64,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub reasoning_output_tokens: i64,
+    pub total_tokens: i64,
+}
+
+@derive(Eq)
+pub enum TrustedContacts {
+    Check,
+    Skip,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn TrustedContacts.name(x: TrustedContacts) -> str {
+    match x {
+        .Check => "check",
+        .Skip => "skip",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_trusted_contacts(value: str) -> TrustedContacts {
+    if value == "check" { return .Check }
+    if value == "skip" { return .Skip }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for TrustedContacts {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for TrustedContacts {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_trusted_contacts(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_trusted_contacts(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("TrustedContacts") }
+}
+
+priv fn read_trusted_contacts(bytes: [u8], mut at: u64) -> TrustedContacts fails { std.json.Bad } {
+    from_name_of_trusted_contacts(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct Turn {
+    pub client_turn_id: Option<str> = .None,
+    pub completed_at: Option<i64> = .None,
+    pub duration_ms: Option<i64> = .None,
+    pub error: Option<TurnError> = .None,
+    pub id: str,
+    pub items: Vec<ThreadItem>,
+    pub items_view: Option<TurnItemsView> = .Some(.Full),
+    pub root_turn_id: Option<str> = .None,
+    pub started_at: Option<i64> = .None,
+    pub status: TurnStatus,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnCompletedNotification {
+    pub thread_id: str,
+    pub turn: Turn,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnDiffUpdatedNotification {
+    pub diff: str,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnError {
+    pub additional_details: Option<str> = .None,
+    pub codex_error_info: Option<CodexErrorInfo> = .None,
+    pub message: str,
+    pub misalignment: Option<MisalignmentErrorDetails> = .None,
+}
+
+@derive(Copy, std.Json, Eq)
+pub struct TurnInterruptResponse {}
+
+@derive(Eq)
+pub enum TurnItemsView {
+    NotLoaded,
+    Summary,
+    Full,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn TurnItemsView.name(x: TurnItemsView) -> str {
+    match x {
+        .NotLoaded => "notLoaded",
+        .Summary => "summary",
+        .Full => "full",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_turn_items_view(value: str) -> TurnItemsView {
+    if value == "notLoaded" { return .NotLoaded }
+    if value == "summary" { return .Summary }
+    if value == "full" { return .Full }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for TurnItemsView {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for TurnItemsView {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_turn_items_view(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_turn_items_view(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("TurnItemsView") }
+}
+
+priv fn read_turn_items_view(bytes: [u8], mut at: u64) -> TurnItemsView fails { std.json.Bad } {
+    from_name_of_turn_items_view(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnModerationMetadataNotification {
+    pub metadata: std.json.Value,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnPlanStep {
+    pub status: TurnPlanStepStatus,
+    pub step: str,
+}
+
+@derive(Eq)
+pub enum TurnPlanStepStatus {
+    Pending,
+    InProgress,
+    Completed,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn TurnPlanStepStatus.name(x: TurnPlanStepStatus) -> str {
+    match x {
+        .Pending => "pending",
+        .InProgress => "inProgress",
+        .Completed => "completed",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_turn_plan_step_status(value: str) -> TurnPlanStepStatus {
+    if value == "pending" { return .Pending }
+    if value == "inProgress" { return .InProgress }
+    if value == "completed" { return .Completed }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for TurnPlanStepStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for TurnPlanStepStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_turn_plan_step_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_turn_plan_step_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("TurnPlanStepStatus") }
+}
+
+priv fn read_turn_plan_step_status(bytes: [u8], mut at: u64) -> TurnPlanStepStatus fails { std.json.Bad } {
+    from_name_of_turn_plan_step_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnPlanUpdatedNotification {
+    pub explanation: Option<str> = .None,
+    pub plan: Vec<TurnPlanStep>,
+    pub thread_id: str,
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnStartedNotification {
+    pub thread_id: str,
+    pub turn: Turn,
+}
+
+@derive(Eq)
+pub enum TurnStatus {
+    Completed,
+    Interrupted,
+    Failed,
+    InProgress,
+    /// A name that this version doesn't know.
+    Unrecognized { name: str },
+}
+
+/// How the protocol spells it.
+pub fn TurnStatus.name(x: TurnStatus) -> str {
+    match x {
+        .Completed => "completed",
+        .Interrupted => "interrupted",
+        .Failed => "failed",
+        .InProgress => "inProgress",
+        .Unrecognized { name } => name.clone(),
+    }
+}
+
+priv fn from_name_of_turn_status(value: str) -> TurnStatus {
+    if value == "completed" { return .Completed }
+    if value == "interrupted" { return .Interrupted }
+    if value == "failed" { return .Failed }
+    if value == "inProgress" { return .InProgress }
+    .Unrecognized { name: value.clone() }
+}
+
+impl Show for TurnStatus {
+    fn show(x: Self, mut out: str) { out.push(x.name()) }
+}
+
+impl std.Json for TurnStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.json.put_str(mut out, mut at, x.name())
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_turn_status(bytes, mut at)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } { read_turn_status(bytes, mut at)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("TurnStatus") }
+}
+
+priv fn read_turn_status(bytes: [u8], mut at: u64) -> TurnStatus fails { std.json.Bad } {
+    from_name_of_turn_status(std.json.get_str(bytes, mut at)?)
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct TurnSteerResponse {
+    pub turn_id: str,
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct UnknownCommandAction {
+    pub command: str,
+    @std.Json(rename: "type") pub tag: str = "unknown",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct UpdatePatchChangeKind {
+    @std.Json(rename: "move_path") pub move_path: Option<str> = .None,
+    @std.Json(rename: "type") pub tag: str = "update",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct UsageLimitExceededImageGenerationFailure {
+    pub limit_id: str,
+    pub resets_at: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "usageLimitExceeded",
+}
+
+@derive(Eq)
+pub enum UserInput {
+    Text { value: TextUserInput },
+    ImageImage { value: ImageUserInput },
+    ImageFileId { value: FileIdUserInput },
+    LocalImage { value: LocalImageUserInput },
+    AudioAudio { value: AudioUserInput },
+    AudioFileIdUserInput1 { value: FileIdUserInput1 },
+    LocalAudio { value: LocalAudioUserInput },
+    Skill { value: SkillUserInput },
+    Mention { value: MentionUserInput },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for UserInput {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Text { value } => std.Json.to_json(value, mut out, mut at),
+            .ImageImage { value } => std.Json.to_json(value, mut out, mut at),
+            .ImageFileId { value } => std.Json.to_json(value, mut out, mut at),
+            .LocalImage { value } => std.Json.to_json(value, mut out, mut at),
+            .AudioAudio { value } => std.Json.to_json(value, mut out, mut at),
+            .AudioFileIdUserInput1 { value } => std.Json.to_json(value, mut out, mut at),
+            .LocalAudio { value } => std.Json.to_json(value, mut out, mut at),
+            .Skill { value } => std.Json.to_json(value, mut out, mut at),
+            .Mention { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_user_input(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_user_input(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("UserInput") }
+}
+
+priv fn read_user_input(bytes: [u8], mut at: u64, depth: u64) -> UserInput fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "text" && (try std.json.decode_bytes<TextUserInput>(text)) is .Ok(value) { return .Text { value: value.clone() } }
+    if tag == "image" && (try std.json.decode_bytes<ImageUserInput>(text)) is .Ok(value) { return .ImageImage { value: value.clone() } }
+    if tag == "image" && (try std.json.decode_bytes<FileIdUserInput>(text)) is .Ok(value) { return .ImageFileId { value: value.clone() } }
+    if tag == "localImage" && (try std.json.decode_bytes<LocalImageUserInput>(text)) is .Ok(value) { return .LocalImage { value: value.clone() } }
+    if tag == "audio" && (try std.json.decode_bytes<AudioUserInput>(text)) is .Ok(value) { return .AudioAudio { value: value.clone() } }
+    if tag == "audio" && (try std.json.decode_bytes<FileIdUserInput1>(text)) is .Ok(value) { return .AudioFileIdUserInput1 { value: value.clone() } }
+    if tag == "localAudio" && (try std.json.decode_bytes<LocalAudioUserInput>(text)) is .Ok(value) { return .LocalAudio { value: value.clone() } }
+    if tag == "skill" && (try std.json.decode_bytes<SkillUserInput>(text)) is .Ok(value) { return .Skill { value: value.clone() } }
+    if tag == "mention" && (try std.json.decode_bytes<MentionUserInput>(text)) is .Ok(value) { return .Mention { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct UserMessageThreadItem {
+    pub client_id: Option<str> = .None,
+    pub completed_at_ms: Option<i64> = .None,
+    pub content: Vec<UserInput>,
+    pub id: str,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "userMessage",
+}
+
+@derive(Eq)
+pub enum WebSearchAction {
+    Search { value: SearchWebSearchAction },
+    OpenPage { value: OpenPageWebSearchAction },
+    FindInPage { value: FindInPageWebSearchAction },
+    Other { value: OtherWebSearchAction },
+    /// A kind that this version doesn't know, or a known kind in another shape.
+    Unrecognized { value: std.json.Value },
+}
+
+impl std.Json for WebSearchAction {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Search { value } => std.Json.to_json(value, mut out, mut at),
+            .OpenPage { value } => std.Json.to_json(value, mut out, mut at),
+            .FindInPage { value } => std.Json.to_json(value, mut out, mut at),
+            .Other { value } => std.Json.to_json(value, mut out, mut at),
+            .Unrecognized { value } => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { read_web_search_action(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { read_web_search_action(bytes, mut at, depth)? }
+    fn absent() -> Self fails { std.json.Bad } { fail missing_model("WebSearchAction") }
+}
+
+priv fn read_web_search_action(bytes: [u8], mut at: u64, depth: u64) -> WebSearchAction fails { std.json.Bad } {
+    let from = std.json.skip_ws(bytes, at)
+    let raw: std.json.Value = std.Json.from_json_at(bytes, mut at, depth)?
+    let text = bytes[from..at]
+    let tag = text_at(raw, "type") ?? ""
+    if tag == "search" && (try std.json.decode_bytes<SearchWebSearchAction>(text)) is .Ok(value) { return .Search { value: value.clone() } }
+    if tag == "openPage" && (try std.json.decode_bytes<OpenPageWebSearchAction>(text)) is .Ok(value) { return .OpenPage { value: value.clone() } }
+    if tag == "findInPage" && (try std.json.decode_bytes<FindInPageWebSearchAction>(text)) is .Ok(value) { return .FindInPage { value: value.clone() } }
+    if tag == "other" && (try std.json.decode_bytes<OtherWebSearchAction>(text)) is .Ok(value) { return .Other { value: value.clone() } }
+    .Unrecognized { value: raw }
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct WebSearchThreadItem {
+    pub action: Option<WebSearchAction> = .None,
+    pub completed_at_ms: Option<i64> = .None,
+    pub id: str,
+    pub query: str,
+    pub results: Option<Vec<std.json.Value>> = .None,
+    pub started_at_ms: Option<i64> = .None,
+    @std.Json(rename: "type") pub tag: str = "webSearch",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct WellbeingPromptHelplineAnswerReplacement {
+    pub kind: str = "wellbeingPromptHelpline",
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct WorkspaceWriteSandboxPolicy {
+    pub exclude_slash_tmp: Option<bool> = .Some(false),
+    pub exclude_tmpdir_env_var: Option<bool> = .Some(false),
+    pub network_access: Option<bool> = .Some(false),
+    @std.Json(rename: "type") pub tag: str = "workspaceWrite",
+    pub writable_roots: Option<Vec<str>> = .Some([]),
+}
+
+@derive(std.Json, Eq)
+@std.Json(rename_all: "camelCase")
+pub struct WriteStdinGuardianApprovalReviewAction {
+    pub approval_id: str,
+    pub cwd: str,
+    pub process_id: str,
+    pub stdin: str,
+    @std.Json(rename: "type") pub tag: str = "writeStdin",
+}

@@ -1,0 +1,109 @@
+namespace codex
+
+/// What kind of refusal a JSON-RPC error code stands for.
+@derive(Copy, Eq, Show)
+pub enum RpcErrorKind {
+    Parse,
+    InvalidRequest,
+    MethodNotFound,
+    InvalidParams,
+    Internal,
+    /// The server is overloaded. The same request may succeed later.
+    ServerBusy,
+    /// The server used up its own retries for this request.
+    RetryLimitExceeded,
+    /// Another code in the range that JSON-RPC reserves for servers.
+    Server,
+    /// A code outside the ranges above.
+    Other,
+}
+
+/// A JSON-RPC error from the app server.
+@derive(Eq)
+pub struct RpcError {
+    pub kind: RpcErrorKind,
+    pub code: i64,
+    pub message: str,
+    pub data: Option<std.json.Value> = .None,
+}
+
+/// Why an SDK call failed. No message quotes what was sent or received during a login.
+@derive(Eq)
+pub enum Error {
+    /// The app server refused a request.
+    Rpc { error: RpcError },
+    /// The connection to the app server is gone, or what it wrote can't be understood.
+    TransportClosed { message: str },
+    /// The app server answered with something else than the protocol says.
+    InvalidResponse { message: str },
+    /// The CLI can't do what was asked for. Nothing was sent.
+    Unsupported { message: str },
+    /// An argument was refused before anything was sent.
+    InvalidInput { message: str },
+    /// The turn ran and ended as failed.
+    TurnFailed { message: str },
+    /// The task scope that waited was cancelled. The app server may still carry out the request.
+    Cancelled,
+}
+
+/// The reason in words.
+pub fn Error.message(e: Error) -> str {
+    match e {
+        .Rpc { error } => "JSON-RPC error ${error.code}: ${error.message}",
+        .TransportClosed { message } | .InvalidResponse { message } | .Unsupported { message } | .InvalidInput { message } | .TurnFailed { message } => message.clone(),
+        .Cancelled => "Cancelled",
+    }
+}
+
+impl Show for Error {
+    fn show(e: Self, mut out: str) { out.push(e.message()) }
+}
+
+/// Whether the app server was overloaded, so that the same call may succeed later.
+pub fn Error.is_retryable(e: Error) -> bool {
+    let .Rpc { error } = e else { return false }
+    error.kind is .ServerBusy | .RetryLimitExceeded || (error.data is .Some(data) && says_overloaded(data))
+}
+
+/// The error for a JSON-RPC `code`.
+pub fn RpcError.new(code: i64, message: str, data: Option<std.json.Value> = .None) -> RpcError {
+    RpcError { kind: rpc_error_kind(code, message, data), code, message: message.clone(), data: data.clone() }
+}
+
+/// The code that the app server uses when its queue is full. It sends no `data` with it.
+priv const OVERLOADED: i64 = -32001
+
+priv fn rpc_error_kind(code: i64, message: str, data: Option<std.json.Value>) -> RpcErrorKind {
+    if code == -32700 { return .Parse }
+    if code == -32600 { return .InvalidRequest }
+    if code == -32601 { return .MethodNotFound }
+    if code == -32602 { return .InvalidParams }
+    if code == -32603 { return .Internal }
+    if code < -32099 || code > -32000 { return .Other }
+    if says_retry_limit(message) { return .RetryLimitExceeded }
+    if code == OVERLOADED || (data is .Some(d) && says_overloaded(d)) { return .ServerBusy }
+    .Server
+}
+
+priv fn says_retry_limit(message: str) -> bool {
+    let lowered = std.text.ascii_lower_str(message)
+    lowered.contains("retry limit") || lowered.contains("too many failed attempts")
+}
+
+priv fn says_overloaded(data: std.json.Value) -> bool {
+    match data {
+        .Str { value } => {
+            let lowered = std.text.ascii_lower_str(value)
+            lowered == "server_overloaded" || lowered == "serveroverloaded"
+        },
+        .List { items } => {
+            for i in 0..items.len() { if says_overloaded(items[i]) { return true } }
+            false
+        },
+        .Object { keys: _, values } => {
+            for i in 0..values.len() { if says_overloaded(values[i]) { return true } }
+            false
+        },
+        _ => false,
+    }
+}

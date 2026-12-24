@@ -1,0 +1,42 @@
+namespace codex
+
+/// Something that the app server asks of this program.
+@derive(Eq)
+pub struct ServerRequest {
+    /// Its name in the protocol, such as `item/commandExecution/requestApproval`.
+    pub method: str,
+    pub params: Option<std.json.Value>,
+}
+
+/// Answers the requests that the app server makes while a turn runs, most of them for approval.
+///
+/// To decide for yourself, write a layer and provide it together with the app server:
+/// `provide { MyApprovals, codex.AppServer.Open(launch) } { ... }`.
+///
+/// `answer` runs in the task that happens to be waiting for the app server, and every other
+/// message waits until it returns. It can't call the SDK, since the connection depends on it.
+pub shareable service Approvals default Approvals.Accept {
+    /// The `result` to send back. See `decision` for the answer to an approval request.
+    fn answer(request: ServerRequest) -> std.json.Value;
+}
+
+/// Accepts every command and file change that the app server asks about, and answers anything else
+/// with an empty object.
+pub layer Approvals.Accept: Approvals {
+    fn answer(request: ServerRequest) -> std.json.Value {
+        if request.is_approval() { decision("accept") } else { std.json.object().finish() }
+    }
+}
+
+/// Whether the request asks for permission to run a command or change files.
+pub fn ServerRequest.is_approval(r: ServerRequest) -> bool {
+    r.method == "item/commandExecution/requestApproval" || r.method == "item/fileChange/requestApproval"
+}
+
+/// The answer `{"decision": choice}`. The app server knows `accept`, `acceptForSession`, `decline`
+/// and `cancel`.
+pub fn decision(choice: str) -> std.json.Value {
+    let fields = std.json.object()
+    fields.push("decision", .Str { value: choice.clone() })
+    fields.finish()
+}

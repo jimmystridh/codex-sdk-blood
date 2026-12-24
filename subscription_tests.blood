@@ -1,0 +1,180 @@
+namespace codex
+
+/// The line that carries a notification.
+priv fn as_line(message: Routed) -> str {
+    let Notification { method, payload } = message.notification.clone()
+    let params = match payload {
+        .ItemCompleted(value) => std.json.encode(value),
+        .ThreadTokenUsageUpdated(value) => std.json.encode(value),
+        .TurnCompleted(value) => std.json.encode(value),
+        .AgentMessageDelta(value) => std.json.encode(value),
+        .Raw { params } => params.encode(),
+        _ => "null",
+    }
+    "{\"method\":\"$method\",\"params\":$params}"
+}
+
+priv fn lines_of(events: Vec<Routed>) -> Vec<str> { events.map { e => as_line(e) } }
+
+priv const ANSWER: str = r#"{"id":<id>,"result":{"turn":{"id":"turn-1","status":"inProgress","items":[]}}}"#
+
+priv fn known_thread() -> Thread { Thread { id: "thread-1" } }
+
+test "late join starts with future events" {
+    for consumed in [false, true] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+            let lines = lines_of(turn_events())
+            let original = known_thread().follow("turn-1")
+            defer TurnHandle.close(move original)
+            FakeServer.emit(lines[0])
+            if consumed { assert original.next()? is .Some(n) && n.method == "item/completed" }
+            let joined = known_thread().follow("turn-1")
+            defer TurnHandle.close(move joined)
+            FakeServer.emit(lines[1])
+            FakeServer.emit(lines[2])
+            let first = original.run()?
+            let second = joined.run()?
+            assert first.final_response == if consumed { .None } else { .Some("done") }
+            assert second.final_response.is_none()
+            assert second.usage == first.usage && first.usage.is_some()
+            assert Inside.kept_turns() == 0
+        }
+    }
+}
+
+test "events or failure before turn start returns" {
+    for completed in [true, false] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+            let lines = if completed { lines_of(turn_events()) } else { [] }
+            lines.push(ANSWER.clone())
+            lines.push(HANG_UP.clone())
+            FakeServer.will_answer("turn/start", lines)
+            let outcome = try known_thread().run("hello")
+            if completed { assert outcome is .Ok(result) && result.final_response == .Some("done") } else {
+                assert outcome is .Err(.TransportClosed { message }) && message.contains("closed stdout")
+            }
+            assert Inside.kept_turns() == 0
+        }
+    }
+}
+
+test "failed start releases early completed state" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let lines = lines_of(turn_events())
+        lines.push(r#"{"id":<id>,"error":{"code":-32603,"message":"request failed"}}"#)
+        FakeServer.will_answer("turn/start", lines)
+        assert (try known_thread().run("hello")).err() is .Some(.Rpc { error }) && error.message == "request failed"
+        assert Inside.kept_turns() == 0
+        FakeServer.will_answer("turn/start", [ANSWER, lines[2].clone()])
+        assert known_thread().run("again")?.id == "turn-1"
+    }
+}
+
+test "closing one stream leaves other subscriber intact" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let lines = lines_of(turn_events())
+        let original = known_thread().follow("turn-1")
+        let joined = known_thread().follow("turn-1")
+        defer TurnHandle.close(move joined)
+        FakeServer.emit(lines[0])
+        let first = try original.next()
+        TurnHandle.close(move original)
+        assert first is .Ok(.Some(_))
+        FakeServer.emit(lines[1])
+        FakeServer.emit(lines[2])
+        assert joined.run()?.final_response == .Some("done")
+        assert Inside.kept_turns() == 0
+    }
+}
+
+priv fn both_fail(wanted: str) -> bool needs { AppServer, FakeServer } {
+    let one = known_thread().follow("turn-1")
+    defer TurnHandle.close(move one)
+    let two = known_thread().follow("turn-1")
+    defer TurnHandle.close(move two)
+    if wanted == "model failed" {
+        for line in lines_of(turn_events("failed")) { FakeServer.emit(line) }
+    } else { FakeServer.hang_up() }
+    (try one.run()).err() is .Some(a) && a.message().contains(wanted) && (try two.run()).err() is .Some(b) && b.message().contains(wanted)
+}
+
+test "both handles observe failure and release state" {
+    for wanted in ["closed stdout", "model failed"] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+            assert both_fail(wanted)
+            assert Inside.kept_turns() == 0
+        }
+    }
+}
+
+test "abandoned handle releases completed history" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let turn = known_thread().follow("turn-1")
+        for line in lines_of(turn_events()) { FakeServer.emit(line) }
+        let listed = try models()
+        let kept = Inside.kept_turns()
+        TurnHandle.close(move turn)
+        assert listed.is_ok()
+        assert kept == 1
+        assert Inside.kept_turns() == 0
+    }
+}
+
+priv fn follow_and_run() -> TurnResult needs { AppServer } fails { Error } {
+    let turn = known_thread().follow("turn-1")
+    defer TurnHandle.close(move turn)
+    turn.run()?
+}
+
+/// Runs a turn for `ms` milliseconds at most, or follows turn-1 if there is no prompt. `true` if the time was up.
+priv fn runs_out_of_time(ms: i64, prompt: Option<str>) -> bool needs { AppServer, std.tasks.Tasks } fails { Error } {
+    try {
+        let _ = with_timeout(std.time.millis(ms)) { if prompt is .Some(text) { known_thread().run(text)? } else { follow_and_run()? } }
+        false
+    } catch {
+        std.tasks.Timeout { .. } => true,
+        _ => ?,
+    }
+}
+
+test "cancelled async consumer leaves other handle intact" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let joined = known_thread().follow("turn-1")
+        defer TurnHandle.close(move joined)
+        assert runs_out_of_time(30, .None)?
+        for line in lines_of(turn_events()) { FakeServer.emit(line) }
+        assert joined.run()?.final_response == .Some("done")
+        assert Inside.kept_turns() == 0
+    }
+}
+
+test "cancelled turn start releases result after response" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.will_answer("turn/start", [])
+        assert runs_out_of_time(30, .Some("hello"))?
+        for line in lines_of(turn_events()) { FakeServer.emit(line) }
+        FakeServer.emit(ANSWER.replace("<id>", "\"2\""))
+        assert models()?.data.is_empty()
+        assert Inside.kept_turns() == 0
+        FakeServer.will_answer("turn/start", [ANSWER, lines_of(turn_events())[2].clone()])
+        assert known_thread().run("again")?.id == "turn-1"
+    }
+}
+
+test "cancelled queued start does not send a request" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.will_answer("turn/start", [])
+        let (first, second) = all {
+            runs_out_of_time(150, .Some("first"))?,
+            give_up_waiting()?,
+        }
+        assert first && second
+        assert asked_texts()? == ["first"]
+    }
+}
+
+/// Asks for a turn while another start request for the thread is in flight, and gives up.
+priv fn give_up_waiting() -> bool needs { AppServer, FakeServer, std.tasks.Tasks } fails { Error, std.tasks.Cancelled } {
+    until_heard("turn/start")?
+    runs_out_of_time(30, .Some("second"))?
+}

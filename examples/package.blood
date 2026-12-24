@@ -1,0 +1,6 @@
+/// Programs that use the Codex SDK. They start the real Codex CLI with your own login.
+Package {
+    name: "examples"
+    version: "0.1.0"
+    deps: [Dep { name: "codex" }]
+}

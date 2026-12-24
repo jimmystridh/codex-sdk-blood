@@ -1,0 +1,191 @@
+namespace codex
+
+priv fn write_program(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0o755)?
+    defer { let _ = try std.sys.Fs.close(move file) }
+    std.sys.Fs.write_all(file, std.bytes.of_str(text))?
+}
+
+/// An app server written as a shell script. `$1` in `script` is the text that a test passes along.
+priv fn shell_server(script: str, extra: str = "") -> Launch needs { std.sys.Env, std.sys.Fs } fails { Error } {
+    let introduce = r#"read -r line; echo '{"id":"1","result":{"userAgent":"codex-cli/0.180.0"}}'; read -r line"#
+    Config { launch_args_override: .Some(["/bin/sh", "-c", "$introduce\n$script", "sh", extra.clone()]) }.launch()?
+}
+
+priv const NO_MODELS: str = r#""result":{"data":[],"nextCursor":null}"#
+
+test "a request crosses the process boundary" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = shell_server("read -r line; echo '{\"id\":\"2\",$NO_MODELS}'; cat > /dev/null")?
+        provide { AppServer.Open(launch) } {
+            assert metadata().server_name == "codex-cli"
+            assert models()?.data.is_empty()
+        }
+    }
+}
+
+test "large output on both pipes doesn't block" {
+    let flood = """
+        read -r line
+        yes 'a line for the log' | head -c 3000000 >&2
+        printf '{"method":"big","params":{"text":"'
+        yes x | tr -d '\\n' | head -c 3000000
+        echo '"}}'
+        yes 'another line for the log' | head -c 3000000 >&2
+        """
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = shell_server("$flood\necho '{\"id\":\"2\",$NO_MODELS}'; cat > /dev/null")?
+        provide { AppServer.Open(launch) } {
+            let _ = models()?
+            assert next_notification()?.payload is .Raw { params } && (text_at(params, "text") ?? "").len() == 3_000_000
+        }
+    }
+}
+
+test "a large request goes out while the app server only talks" {
+    let talk = """
+        i=0
+        while [ $$i -lt 40 ]; do
+            printf '{"method":"chatter","params":{"text":"'
+            yes x | tr -d '\\n' | head -c 100000
+            echo '"}}'
+            i=$$((i+1))
+        done
+        read -r line
+        printf '{"id":"2","result":{"length":%s}}\\n' "$${#line}"
+        cat > /dev/null
+        """
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = shell_server(talk)?
+        provide { AppServer.Open(launch) } {
+            let params = "{\"text\":\"${"y".repeat(2_000_000)}\"}"
+            let answer: std.json.Value = call("echo", params)?
+            assert answer.get_view("length") is .Some(length) && length.encode() == "${message_text(.Some("2"), "echo", .Some(params)).len()}"
+            for _ in 0..40 { assert next_notification()?.method == "chatter" }
+        }
+    }
+}
+
+test "an app server that leaves is reported with the end of its log" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = shell_server("i=0; while [ $$i -lt 60 ]; do echo \"log line $$i\" >&2; i=$$((i+1)); done; read -r line; exit 3")?
+        provide { AppServer.Open(launch) } {
+            let failed = (try models()).err()
+            assert failed is .Some(.TransportClosed { message }) && message.starts_with("Codex process closed stdout. stderr_tail=log line 20\n") && message.ends_with("log line 59")
+            assert (try models()).err() is .Some(.TransportClosed { .. })
+        }
+    }
+}
+
+test "login secrets in stderr stay out of current and later connection errors" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = shell_server("read -r line; echo \"$$line https://example.test/?state=SECRET\" >&2; exit 3")?
+        provide { AppServer.Open(launch) } {
+            let login = (try login_api_key("sk-SECRET")).err()
+            let later = (try models()).err()
+            for failure in [login, later] {
+                assert failure is .Some(.TransportClosed { message }) && !message.contains("SECRET")
+            }
+        }
+    }
+}
+
+test "the last line counts without a newline" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = shell_server("read -r line; printf '{\"id\":\"2\",$NO_MODELS}'")?
+        provide { AppServer.Open(launch) } { assert models()?.data.is_empty() }
+    }
+}
+
+priv fn is_running(pid: str) -> bool needs { std.sys.Process } {
+    let command = std.sys.command("/bin/kill")
+    std.sys.arg(mut command, "-0")
+    std.sys.arg(mut command, pid)
+    (try std.sys.Process.run_status(command)) is .Ok(done) && done.status == .Code(0)
+}
+
+test "the app server stops when the block ends" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let folder = std.r#test.TempDir.with_prefix("codex-sdk")?
+        defer { let _ = try std.r#test.TempDir.close(move folder) }
+        let note = folder.join("pid")?
+        let launch = shell_server("read -r line; echo $$$$ > \"$$1\"; echo '{\"id\":\"2\",$NO_MODELS}'; exec cat > /dev/null", note)?
+        let pid = provide { AppServer.Open(launch) } {
+            let _ = models()?
+            let pid = std.sys.Fs.read_text(note)?.trim().clone()
+            assert is_running(pid)
+            pid
+        }
+        assert !is_running(pid)
+    }
+}
+
+test "an app server that ignores requests to stop is killed" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let folder = std.r#test.TempDir.with_prefix("codex-sdk")?
+        defer { let _ = try std.r#test.TempDir.close(move folder) }
+        let note = folder.join("pid")?
+        let launch = shell_server("trap '' TERM; read -r line; echo $$$$ > \"$$1\"; echo '{\"id\":\"2\",$NO_MODELS}'; while :; do sleep 1; done", note)?
+        let pid = provide { AppServer.Open(launch) } {
+            let _ = models()?
+            std.sys.Fs.read_text(note)?.trim().clone()
+        }
+        assert !is_running(pid)
+    }
+}
+
+priv fn opened(launch: Launch) -> Option<Error> needs { Approvals, std.sys.Process } {
+    let child = std.sync.Mutex.new(start_child(launch) catch { e => return .Some(e) })
+    defer close_child(move child)
+    let connection = connect_to_child(child, launch) catch { e => return .Some(e) }
+    close_connection(move connection)
+    .None
+}
+
+test "codex init failure closes client" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let folder = std.r#test.TempDir.with_prefix("codex-sdk")?
+        defer { let _ = try std.r#test.TempDir.close(move folder) }
+        let note = folder.join("pid")?
+        let launch = Config { launch_args_override: .Some(["/bin/sh", "-c", "echo $$$$ > \"$$1\"; read -r line; echo '{\"id\":\"1\",\"result\":{}}'; exec cat > /dev/null", "sh", note.clone()]) }.launch()?
+        assert opened(launch) is .Some(.InvalidResponse { message }) && message.contains("missing required metadata")
+        assert !is_running(std.sys.Fs.read_text(note)?.trim().clone())
+    }
+}
+
+test "a CLI that can't start is reported" {
+    provide { std.sys.Host, Approvals.Accept } {
+        let launch = Config { launch_args_override: .Some(["/nowhere/codex"]) }.launch()?
+        assert opened(launch) is .Some(.TransportClosed { message }) && message.contains("/nowhere/codex")
+    }
+}
+
+priv fn environment(pairs: [(str, str)]) -> std.sys.EnvMap fails { std.Malformed } { std.sys.EnvMap.from(pairs)? }
+
+test "explicit codex bin override takes priority" {
+    let variables = environment([("CODEX_BINARY", "/usr/bin/false"), ("PATH", "/usr/bin"), ("KEPT", "1"), ("CHANGED", "old")])?
+    provide { std.sys.SystemFs, std.sys.Env.Fixed(move variables) } {
+        let config = Config { codex_bin: .Some("/usr/bin/true"), config_overrides: ["a=1", "b=2"] }
+        config.env.insert("CHANGED", "new")
+        let launch = config.launch()?
+        assert launch.program == "/usr/bin/true"
+        assert launch.args == ["--config", "a=1", "--config", "b=2", "app-server", "--listen", "stdio://"]
+        assert launch.env.contains("KEPT=1") && launch.env.contains("CHANGED=new") && !launch.env.contains("CHANGED=old")
+        assert Config {}.launch()?.program == "/usr/bin/false"
+    }
+}
+
+test "missing runtime package requires explicit codex bin" {
+    let variables = environment([("PATH", "/nowhere")])?
+    provide { std.sys.SystemFs, std.sys.Env.Fixed(move variables) } {
+        assert (try Config {}.launch()).err() is .Some(.InvalidInput { message }) && message.contains("set Config.codex_bin")
+        assert (try Config { codex_bin: .Some("/nowhere/codex") }.launch()).err() is .Some(.InvalidInput { message }) && message.contains("/nowhere/codex")
+    }
+}
+
+test "broken runtime package does not fall back" {
+    let variables = environment([("CODEX_BINARY", "/nowhere/codex"), ("PATH", "/usr/bin:/bin")])?
+    provide { std.sys.SystemFs, std.sys.Env.Fixed(move variables) } {
+        assert (try Config {}.launch()).err() == .Some(.InvalidInput { message: "Codex binary not found at /nowhere/codex. Set Config.codex_bin to a valid binary path." })
+    }
+}

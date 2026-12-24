@@ -1,0 +1,5 @@
+/// Client for `codex app-server`, ported from the OpenAI Codex Python SDK.
+Package {
+    name: "codex"
+    version: "0.1.0"
+}

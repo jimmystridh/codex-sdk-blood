@@ -1,0 +1,23 @@
+/// Asks Codex one thing and prints the answer: `blood run examples.hello.main -- "Say hello"`.
+/// It starts the real Codex CLI with your own login.
+namespace examples.hello
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    try {
+        let launch = codex.Config {}.launch()?
+        provide { codex.Approvals.Accept, codex.AppServer.Open(launch) } {
+            let thread = codex.thread_start(codex.ThreadStartOptions { sandbox: .Some(.ReadOnly) })?
+            let result = thread.run(std.os.args().get_cloned(0) ?? "Say hello in one sentence.")?
+            std.sys.Stdio.write_out("${result.final_response ?? "Codex had nothing to say."}\n")?
+        }
+        0
+    } catch {
+        std.sys.IoError { kind, .. } => complain("can't write: $kind"),
+        error => complain(error.message()),
+    }
+}
+
+priv fn complain(problem: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("hello: $problem")
+    1
+}

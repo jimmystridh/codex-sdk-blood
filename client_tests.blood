@@ -1,0 +1,269 @@
+namespace codex
+
+priv fn introduce_as(metadata: str) needs { FakeServer } { FakeServer.will_answer("initialize", ["{\"id\":<id>,\"result\":$metadata}"]) }
+
+priv fn agent(text: str) -> str { "{\"userAgent\":${std.json.encode(text)}}" }
+
+/// Requests that an older CLI would only half understand.
+priv fn newer_requests() -> Vec<(str, str)> {
+    [
+        ("turn/start", r#"{"input":[],"toolOutput":{"name":"delegate","output":"Investigate"}}"#),
+        ("turn/start", r#"{"input":[],"turnTrigger":"automation"}"#),
+        ("turn/start", r#"{"input":[],"serviceTierForTurn":"default"}"#),
+        ("thread/resume", r#"{"threadId":"thread-1","excludeTurns":false}"#),
+        ("thread/fork", r#"{"threadId":"thread-1","excludeTurns":true}"#),
+    ]
+}
+
+test "new options reject unsupported runtime before sending" {
+    for version in ["0.147.0", "0.149.0", "0.151.0-alpha.6", "unknown", "0.151"] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire } {
+            introduce_as(agent("codex-cli/$version"))
+            provide { ServerOverWire(Launch {}) } {
+                for request in newer_requests() {
+                    let (method, params) = request
+                    let refused = (try call<std.json.Value>(method, params)).err()
+                    if version != "0.151" {
+                        assert refused is .Some(.Unsupported { message }) && message.contains("Codex CLI 0.151.0 or newer is required; reported version is '$version'") && message.starts_with(method)
+                    }
+                }
+                assert FakeServer.heard().filter({ h => h.method != "initialize" && h.method != "initialized" }).is_empty() == (version != "0.151")
+            }
+        }
+    }
+}
+
+test "new options accept supported runtime metadata" {
+    let params = r#"{"input":[],"toolOutput":{"name":"delegate","output":"Investigate"}}"#
+    let introductions = [
+        agent("codex-cli/0.151.0 (Linux)"), agent("codex-cli 0.153.0"), agent("codex-cli/0.154.0-alpha.1"), agent("codex-cli/0.154.0-alpha.1.2"), agent("codex-cli/0.151.0.post1"),
+        r#"{"userAgent":"unknown","serverInfo":{"name":"codex","version":"0.153.0"}}"#,
+    ]
+    for metadata in introductions {
+        provide { std.sys.Host, Approvals.Accept, FakeWire } {
+            introduce_as(metadata)
+            FakeServer.will_answer("turn/start", [r#"{"id":<id>,"result":{}}"#])
+            provide { ServerOverWire(Launch {}) } {
+                let _ = call<std.json.Value>("turn/start", params)?
+                assert FakeServer.heard_of("turn/start")?.map { p => p.encode() } == [params.clone()]
+            }
+        }
+    }
+}
+
+test "versions compare as PEP 440 says" {
+    for v in ["0.151.0", "v0.151", "0.151.0.0", "0.152.0a1", "1!0.1", "0.151.0-1", "0.151.0.post2.dev1", "0.151.0+local.1", "0.151.1.dev0", "1.0-rc.1"] { assert is_new_enough(v) }
+    for v in ["0.151.0a1", "0.151.0.dev1", "0.151.0-beta.2", "0.151.0rc1.post4", "0.150.9", "0.9", "", "1.", "1..2", "1.x", "0.151.0-alpha.1.2", "0.151.0+", "abc", "0.152.0 beta"] { assert !is_new_enough(v) }
+}
+
+/// A CLI that writes its schema and notes how it was called.
+priv fn checkout_script(fields: bool) -> str {
+    let turn = if fields { r#"{"properties":{"turnTrigger":{},"serviceTierForTurn":{}}}"# } else { r#"{"properties":{}}"# }
+    let thread = if fields { r#"{"properties":{"excludeTurns":{}}}"# } else { r#"{"properties":{}}"# }
+    std.text.join([
+        "#!/bin/sh",
+        "for out; do :; done",
+        r#"mkdir "$out/v2""#,
+        "echo '$turn' > \"$$out/v2/TurnStartParams.json\"",
+        "echo '$thread' > \"$$out/v2/ThreadResumeParams.json\"",
+        "echo '$thread' > \"$$out/v2/ThreadForkParams.json\"",
+        r#"echo "$1 $2 $3 $4 $5 $6 $CUSTOM $(pwd -P)" >> calls"#,
+        "",
+    ], "\n")
+}
+
+test "unversioned checkout probes and caches its own schema" {
+    for supports in [true, false] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire } {
+            let folder = std.r#test.TempDir.with_prefix("codex-sdk")?
+            defer { let _ = try std.r#test.TempDir.close(move folder) }
+            let program = folder.join("codex")?
+            write_program(program, checkout_script(supports))?
+            let config = Config { codex_bin: .Some(program), config_overrides: ["key=value"], cwd: .Some(folder.path().clone()) }
+            config.env.insert("CUSTOM", "value")
+            introduce_as(agent("codex-cli/0.0.0"))
+            let launch = config.launch()?
+            provide { ServerOverWire(launch) } {
+                FakeServer.will_answer("turn/start", [r#"{"id":<id>,"result":{}}"#])
+                let asked = [try call<std.json.Value>("turn/start", r#"{"input":[],"turnTrigger":"automation"}"#), try call<std.json.Value>("thread/list", "{}"), try call<std.json.Value>("thread/resume", r#"{"threadId":"thread-1","excludeTurns":false}"#)]
+                assert asked[1].is_ok()
+                if supports { assert asked[0].is_ok() } else { assert asked[0] is .Err(.Unsupported { message }) && message.contains("The checkout does not support turnTrigger") }
+                if supports { assert asked[2] is .Err(.Rpc { .. }) } else { assert asked[2] is .Err(.Unsupported { message }) && message.contains("The checkout does not support excludeTurns") }
+                assert FakeServer.heard_of("turn/start")?.len() == if supports { 1 } else { 0 }
+            }
+            let calls = std.sys.Fs.read_text(folder.join("calls")?)?.lines()
+            assert calls.len() == 1
+            assert calls[0].starts_with("--config key=value app-server generate-json-schema --experimental --out value /")
+        }
+    }
+}
+
+test "a checkout that can't write its schema is not trusted" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire } {
+        introduce_as(agent("codex-cli/0.0.0"))
+        let launch = Config { codex_bin: .Some("/usr/bin/false") }.launch()?
+        provide { ServerOverWire(launch) } {
+            let refused = try call<std.json.Value>("turn/start", r#"{"turnTrigger":"automation"}"#)
+            assert refused is .Err(.Unsupported { message }) && message.contains("Could not inspect the unversioned CLI's experimental schema")
+        }
+    }
+}
+
+test "unversioned custom launch requires verifiable capabilities" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire } {
+        introduce_as(agent("codex-cli/0.0.0"))
+        let launch = Config { launch_args_override: .Some(["codex"]) }.launch()?
+        provide { ServerOverWire(launch) } {
+            let refused = try call<std.json.Value>("turn/start", r#"{"turnTrigger":"automation"}"#)
+            assert refused is .Err(.Unsupported { message }) && message.contains("Cannot verify an unversioned CLI with a custom launch command")
+            assert FakeServer.heard_of("turn/start")?.is_empty()
+        }
+    }
+}
+
+test "ordinary requests keep working on old or unknown runtime" {
+    for version in ["0.147.0", "unknown"] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire } {
+            introduce_as(agent("codex-cli/$version"))
+            for method in ["turn/start", "thread/resume", "thread/fork"] { FakeServer.will_answer(method, [r#"{"id":<id>,"result":{}}"#]) }
+            provide { ServerOverWire(Launch {}) } {
+                let turn = r#"{"input":[{"type":"text","text":"Hello"}],"serviceTier":"default"}"#
+                let _ = call<std.json.Value>("turn/start", turn)?
+                let _ = call<std.json.Value>("thread/resume", r#"{"threadId":"thread-1"}"#)?
+                let _ = call<std.json.Value>("thread/fork", r#"{"threadId":"thread-1"}"#)?
+                let heard = FakeServer.heard().map { h => "${h.method} ${h.body}" }
+                assert heard.slice(2, 5) == ["turn/start $turn", r#"thread/resume {"threadId":"thread-1"}"#, r#"thread/fork {"threadId":"thread-1"}"#]
+            }
+        }
+    }
+}
+
+test "initialize metadata parses user agent shape" {
+    let (m, version) = read_metadata(agent("codex-cli/1.2.3"))?
+    assert m == Metadata { server_name: "codex-cli", server_version: "1.2.3", user_agent: "codex-cli/1.2.3" }
+    assert version == .Some("1.2.3")
+    let (named, own_version) = read_metadata(r#"{"userAgent":"x 1","serverInfo":{"name":" codex ","version":"2.0 (mac)"}}"#)?
+    assert named.server_name == "codex" && named.server_version == "2.0 (mac)" && own_version == .Some("2.0")
+}
+
+test "initialize metadata requires non empty information" {
+    for metadata in ["{}", agent(""), agent("codex-cli"), r#"{"serverInfo":{"name":"codex","version":"1"}}"#] {
+        assert (try read_metadata(metadata)).err() is .Some(.InvalidResponse { message }) && message.contains("missing required metadata")
+    }
+}
+
+test "async codex initializes only once under concurrency" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let _ = all { models()?, models()? }
+        assert FakeServer.heard().filter({ h => h.method == "initialize" }).len() == 1
+    }
+}
+
+test "async client allows concurrent transport calls" {
+    let answer = r#""result":{"data":[],"nextCursor":null}}"#
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.will_answer("model/list", [])
+        FakeServer.will_answer("model/list", ["{\"id\":\"3\",$answer", "{\"id\":\"2\",$answer"])
+        let (a, b) = all { models()?, models()? }
+        assert a == b
+        assert FakeServer.heard_of("model/list")?.len() == 2
+    }
+}
+
+test "client reader routes interleaved turn notifications by turn id" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let one = known_thread().follow("turn-1")
+        defer TurnHandle.close(move one)
+        let two = known_thread().follow("turn-2")
+        defer TurnHandle.close(move two)
+        for pair in [("turn-1", "one-a"), ("turn-2", "two-a"), ("turn-1", "one-b"), ("turn-2", "two-b")] {
+            let (turn, text) = pair
+            FakeServer.emit(as_line(delta(turn, text)))
+        }
+        FakeServer.hang_up()
+        assert [next_delta(mut one)?, next_delta(mut one)?] == ["one-a", "one-b"]
+        assert [next_delta(mut two)?, next_delta(mut two)?] == ["two-a", "two-b"]
+        assert (try one.next()).is_err()
+    }
+}
+
+test "global notifications wait until somebody asks" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.emit(r#"{"method":"warning","params":{"message":"heads up"}}"#)
+        let _ = models()?
+        FakeServer.emit(r#"{"method":"future/thing"}"#)
+        assert next_notification()?.method == "warning"
+        assert next_notification()? == Notification { method: "future/thing", payload: .Raw { params: std.json.object().finish() } }
+    }
+}
+
+test "the default handler accepts commands and file changes" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.emit(r#"{"id":7,"method":"item/commandExecution/requestApproval","params":{"command":"ls"}}"#)
+        FakeServer.emit(r#"{"id":"a","method":"item/fileChange/requestApproval","params":{}}"#)
+        FakeServer.emit(r#"{"id":9,"method":"item/tool/requestUserInput"}"#)
+        let _ = models()?
+        let _ = models()?
+        let answers = FakeServer.heard().filter({ h => h.method.is_empty() }).map { h => "${h.id} ${h.body}" }
+        assert answers == [r#"7 {"decision":"accept"}"#, r#""a" {"decision":"accept"}"#, "9 {}"]
+    }
+}
+
+/// Declines commands that delete something.
+priv layer Careful: Approvals {
+    fn answer(request: ServerRequest) -> std.json.Value {
+        let command = if request.params is .Some(params) { text_at(params, "command") ?? "" } else { "" }
+        decision(if command.starts_with("rm") { "decline" } else { "accept" })
+    }
+}
+
+test "an own layer decides about approvals" {
+    provide { std.sys.Host, Careful, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.emit(r#"{"id":1,"method":"item/commandExecution/requestApproval","params":{"command":"rm -r ."}}"#)
+        FakeServer.emit(r#"{"id":2,"method":"item/commandExecution/requestApproval","params":{"command":"ls"}}"#)
+        let _ = models()?
+        let _ = models()?
+        let answers = FakeServer.heard().filter({ h => h.method.is_empty() }).map { h => h.body.clone() }
+        assert answers == [r#"{"decision":"decline"}"#, r#"{"decision":"accept"}"#]
+    }
+}
+
+test "a line that isn't JSON ends the connection without being quoted" {
+    for line in ["SECRET {", "[\"SECRET\"]", "\"SECRET\"", "{\"id\":\"2\",\"result\":{}} SECRET"] {
+        provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+            FakeServer.emit(line)
+            let failed = [try models(), try models()]
+            for f in failed { assert f is .Err(.InvalidResponse { message }) && message.starts_with("Invalid JSON-RPC") && !message.contains("SECRET") }
+        }
+    }
+}
+
+test "a waiting task fails when the connection breaks" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.will_answer("model/list", [])
+        FakeServer.will_answer("account/read", [])
+        let (a, b, _) = all { try models(), try account(), hang_up_later()? }
+        assert a is .Err(.TransportClosed { .. })
+        assert b is .Err(.TransportClosed { .. })
+        assert (try thread_start()) is .Err(.TransportClosed { .. })
+    }
+}
+
+priv fn hang_up_later() needs { FakeServer, std.tasks.Tasks } fails { std.tasks.Cancelled } {
+    until_heard("model/list")?
+    until_heard("account/read")?
+    FakeServer.hang_up()
+}
+
+test "a blocked input doesn't stop the output" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.take_only(100)
+        FakeServer.emit(r#"{"method":"warning","params":{}}"#)
+        AppServer.tell("note", .Some("{\"text\":\"${"x".repeat(1_000)}\"}"))?
+        assert next_notification()?.method == "warning"
+        assert FakeServer.heard().filter({ h => h.method == "note" }).is_empty()
+        FakeServer.take_only(10_000)
+        let _ = models()?
+        assert FakeServer.heard().filter({ h => h.method == "note" }).len() == 1
+    }
+}

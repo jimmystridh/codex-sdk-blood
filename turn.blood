@@ -1,0 +1,125 @@
+namespace codex
+
+/// A turn that has started. Close it when you're done with it.
+///
+/// Every handle sees every event of its turn, so several can follow the same one.
+pub linear struct TurnHandle {
+    pub thread_id: str,
+    pub id: str,
+    priv subscription: Subscription,
+    /// Whether the last event has been handed out.
+    priv ended: bool = false,
+}
+
+/// What a turn led to.
+@derive(Eq)
+pub struct TurnResult {
+    pub id: str,
+    pub status: TurnStatus,
+    pub error: Option<TurnError>,
+    /// In seconds since 1970.
+    pub started_at: Option<i64>,
+    pub completed_at: Option<i64>,
+    pub duration_ms: Option<i64>,
+    /// What Codex answered in the end. Comments that it made on the way are only in `items`.
+    pub final_response: Option<str>,
+    pub items: Vec<ThreadItem>,
+    pub usage: Option<ThreadTokenUsage>,
+}
+
+/// Waits for the next event. `.None` after `turn/completed`, which is the last one.
+pub fn TurnHandle.next(mut t: TurnHandle) -> Option<Notification> needs { AppServer } fails { Error } {
+    if t.ended { return .None }
+    let event = AppServer.next_event(t.subscription)?
+    if completes(event, t.id) {
+        t.ended = true
+        AppServer.unfollow(t.subscription)
+    }
+    .Some(event)
+}
+
+/// Waits for the turn to end and gathers what it led to. It fails if the turn does. Events that
+/// [[TurnHandle.next]] has already handed out aren't part of the result.
+pub fn TurnHandle.run(mut t: TurnHandle) -> TurnResult needs { AppServer } fails { Error } {
+    let progress = TurnProgress {}
+    while t.next()? is .Some(event) { note_event(mut progress, event, t.id) }
+    turn_result(progress)?
+}
+
+/// Tells Codex something more while the turn runs.
+pub fn TurnHandle.steer<I: Input>(t: TurnHandle, input: I) -> TurnSteerResponse needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", t.thread_id)
+        w.field_str("expectedTurnId", t.id)
+        w.field("input", on_the_wire(input.items()))
+    }
+    call<TurnSteerResponse>("turn/steer", w.finish())?
+}
+
+/// Asks Codex to stop. The turn ends as interrupted.
+pub fn TurnHandle.interrupt(t: TurnHandle) needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", t.thread_id)
+        w.field_str("turnId", t.id)
+    }
+    let _ = call<TurnInterruptResponse>("turn/interrupt", w.finish())?
+}
+
+/// Stops following the turn. The turn itself goes on.
+pub fn TurnHandle.close(move t: TurnHandle) needs { AppServer } {
+    let TurnHandle { subscription, .. } = move t
+    AppServer.unfollow(subscription)
+}
+
+priv fn completes(event: Notification, turn_id: str) -> bool { event.payload is .TurnCompleted(done) && done.turn.id == turn_id }
+
+/// What the events of a turn have said so far.
+priv struct TurnProgress {
+    items: Vec<ThreadItem> = [],
+    usage: Option<ThreadTokenUsage> = .None,
+    completed: Option<Turn> = .None,
+}
+
+priv fn note_event(mut p: TurnProgress, event: Notification, turn_id: str) {
+    match event.payload {
+        .ItemCompleted(done) if done.turn_id == turn_id => p.items.push(done.item.clone()),
+        .ThreadTokenUsageUpdated(update) if update.turn_id == turn_id => p.usage = .Some(update.token_usage.clone()),
+        .TurnCompleted(done) if done.turn.id == turn_id => p.completed = .Some(done.turn.clone()),
+        _ => {},
+    }
+}
+
+priv fn turn_result(p: TurnProgress) -> TurnResult fails { Error } {
+    let .Some(turn) = p.completed else { fail .InvalidResponse { message: "turn completed event not received" } }
+    if turn.status is .Failed {
+        fail .TurnFailed { message: if turn.error is .Some(e) && !e.message.is_empty() { e.message.clone() } else { "turn failed with status ${turn.status}" } }
+    }
+    TurnResult {
+        id: turn.id.clone(),
+        status: turn.status.clone(),
+        error: turn.error.clone(),
+        started_at: turn.started_at,
+        completed_at: turn.completed_at,
+        duration_ms: turn.duration_ms,
+        final_response: final_response(p.items),
+        items: p.items.clone(),
+        usage: p.usage.clone(),
+    }
+}
+
+/// The last message marked as the final answer, or else the last one without a mark.
+priv fn final_response(items: Vec<ThreadItem>) -> Option<str> {
+    let unmarked: Option<str> = .None
+    for i in 0..items.len() {
+        if items[items.len() - 1 - i] is .AgentMessage(message) {
+            match message.phase {
+                .Some(.FinalAnswer) => return .Some(message.text.clone()),
+                .None => if unmarked.is_none() { unmarked = .Some(message.text.clone()) },
+                _ => {},
+            }
+        }
+    }
+    unmarked
+}

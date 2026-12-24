@@ -1,0 +1,137 @@
+namespace codex
+
+/// What the user and the agent said in a stored thread.
+priv fn said_in(read: ThreadReadResponse) -> Vec<str> {
+    let lines: Vec<str> = []
+    for turn in read.thread.turns {
+        for item in turn.items {
+            match item {
+                .UserMessage(message) => for part in message.content { if part is .Text(text) { lines.push("user: ${text.text}") } },
+                .AgentMessage(message) => lines.push("agent: ${message.text}"),
+                _ => {},
+            }
+        }
+    }
+    lines
+}
+
+priv fn ids_of(list: ThreadListResponse) -> Vec<str> { list.data.map { t => t.id.clone() } }
+
+test "thread set name and read" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let thread = thread_start()?
+        thread.set_name("sdk integration thread")?
+        assert thread.read(true)?.thread.name == .Some("sdk integration thread")
+    }
+}
+
+priv fn introduces_itself() -> bool needs { AppServer } fails { Error } {
+    let m = metadata()
+    !thread_start()?.id.is_empty() && m == Metadata {
+        server_name: "codex_cli_rs", server_version: "0.180.0 (Fake 1.0; arm64)", user_agent: "codex_cli_rs/0.180.0 (Fake 1.0; arm64)", platform_family: .Some("unix"), platform_os: .Some("macos"),
+    }
+}
+
+test "sync and async initialization round trip metadata" {
+    let launch = provide { std.sys.Host } { Config { launch_args_override: .Some(["codex"]), client_name: "me", client_title: "Me", client_version: "9" }.launch()? }
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(launch) } {
+        assert introduces_itself()?
+        let (a, b) = all { introduces_itself()?, introduces_itself()? }
+        assert a && b
+        let heard = FakeServer.heard()
+        assert heard[0] == Heard { method: "initialize", id: "\"1\"", body: r#"{"clientInfo":{"name":"me","title":"Me","version":"9"},"capabilities":{"experimentalApi":true}}"# }
+        assert heard[1] == Heard { method: "initialized", body: "null" }
+    }
+}
+
+test "thread list filters archived threads" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("active"))
+        FakeServer.model_will_say(says("archived"))
+        let active = thread_start()?
+        let archived = thread_start()?
+        let _ = active.run("keep this listed")?
+        let _ = archived.run("archive this")?
+        thread_archive(archived.id)?
+        assert ids_of(thread_list(ThreadListOptions { archived: .Some(false) })?) == [active.id.clone()]
+        assert ids_of(thread_list(ThreadListOptions { archived: .Some(true) })?) == [archived.id.clone()]
+    }
+}
+
+test "read include turns returns persisted history" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("first answer"))
+        FakeServer.model_will_say(says("second answer"))
+        let thread = thread_start()?
+        let _ = thread.run("first question")?
+        let _ = thread.run("second question")?
+        assert said_in(thread.read(true)?) == ["user: first question", "agent: first answer", "user: second question", "agent: second answer"]
+        assert thread.read()?.thread.turns.is_empty()
+    }
+}
+
+priv fn whole_life() -> bool needs { AppServer } fails { Error } {
+    let thread = thread_start()?
+    let result = thread.run("materialize async thread")?
+    thread.set_name("async lifecycle")?
+    let named = thread.read()?
+    let resumed = thread_resume(thread.id)?
+    let forked = thread_fork(thread.id)?
+    thread_archive(thread.id)?
+    let unarchived = thread_unarchive(thread.id)?
+    result.final_response == .Some("async materialized") && named.thread.name == .Some("async lifecycle") && resumed == thread && forked != thread && unarchived == thread
+}
+
+test "async lifecycle methods round trip" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("async materialized"))
+        FakeServer.model_will_say(says("async materialized"))
+        let (a, b) = all { whole_life()?, whole_life()? }
+        assert a && b
+    }
+}
+
+test "thread fork returns distinct thread" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("materialized"))
+        let thread = thread_start()?
+        assert thread.run("materialize this thread before fork")?.final_response == .Some("materialized")
+        assert thread_fork(thread.id)?.id != thread.id
+    }
+}
+
+test "archive unarchive round trip uses materialized rollout" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("materialized"))
+        let thread = thread_start()?
+        assert thread.run("materialize this thread before archive")?.final_response == .Some("materialized")
+        thread_archive(thread.id)?
+        let unarchived = thread_unarchive(thread.id)?
+        assert unarchived == thread
+        assert unarchived.read()?.thread.id == thread.id
+    }
+}
+
+test "models rpc" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        assert models(true)?.data.is_empty()
+        assert FakeServer.heard_of("model/list")?.map { p => p.encode() } == [r#"{"includeHidden":true}"#]
+    }
+}
+
+test "compact rpc hits mock responses" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("history"))
+        let thread = thread_start()?
+        assert thread.run("create history")?.final_response == .Some("history")
+        thread.compact()?
+        assert heard_texts("thread/compact/start", "threadId")? == [thread.id]
+    }
+}
+
+test "a thread that isn't there is refused" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let refused = try thread_resume("nowhere")
+        assert refused.err() is .Some(.Rpc { error }) && error.kind == .InvalidRequest && error.code == -32600 && error.message == "thread not found: nowhere"
+    }
+}

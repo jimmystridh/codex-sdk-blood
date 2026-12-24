@@ -1,0 +1,103 @@
+/// Tests with the real Codex CLI, its login and its models. They do nothing unless
+/// `RUN_REAL_CODEX_TESTS=1` is set, and they cost what the turns cost.
+namespace codex
+
+priv fn wants_real_codex() -> bool needs { std.sys.Env, std.sys.Stdio } {
+    let wanted = std.sys.Env.var("RUN_REAL_CODEX_TESTS") == .Some("1")
+    if !wanted { std.sys.Stdio.eprintln("not run: set RUN_REAL_CODEX_TESTS=1 to test with the real Codex") }
+    wanted
+}
+
+priv fn careful() -> ThreadStartOptions fails { std.json.Bad } {
+    ThreadStartOptions { model: .Some("gpt-5.4"), config: .Some(std.json.decode(r#"{"model_reasoning_effort":"high"}"#)?), sandbox: .Some(.ReadOnly) }
+}
+
+priv fn has_text(text: Option<str>) -> bool { text is .Some(t) && !t.trim().is_empty() }
+
+priv fn completes_with_text(prompt: str) -> bool needs { AppServer } fails { Error, std.json.Bad } {
+    let result = thread_start(careful()?)?.run(prompt)?
+    !result.id.is_empty() && result.status == .Completed && !result.items.is_empty() && has_text(result.final_response)
+}
+
+@tag("real_codex")
+test "real initialize and model list" {
+    provide { std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } {
+            assert !metadata().user_agent.is_empty() && !metadata().server_name.is_empty() && !metadata().server_version.is_empty()
+            assert !models(true)?.data.is_empty()
+        }
+    }
+}
+
+@tag("real_codex")
+test "real thread and turn start smoke" {
+    provide { std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } { assert completes_with_text("hello")? }
+    }
+}
+
+@tag("real_codex")
+test "real thread run convenience smoke" {
+    provide { std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } { assert completes_with_text("say ok")? }
+    }
+}
+
+@tag("real_codex")
+test "real quickstart style flow smoke" {
+    provide { std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } { assert has_text(thread_start()?.run("Say hello in one sentence.")?.final_response) }
+    }
+}
+
+@tag("real_codex")
+test "real async thread turn usage and ids smoke" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } {
+            let (one, two) = all { completes_with_text("say ok")?, completes_with_text("say yes")? }
+            assert one && two
+        }
+    }
+}
+
+@tag("real_codex")
+test "real streaming smoke turn completed" {
+    provide { std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } {
+            let turn = thread_start(careful()?)?.turn("Reply with one short sentence.")?
+            defer TurnHandle.close(move turn)
+            assert statuses_in(rest_of(mut turn)?) == [.Completed]
+        }
+    }
+}
+
+@tag("real_codex")
+test "real turn interrupt smoke" {
+    provide { std.sys.Host, Approvals.Accept } {
+        if !wants_real_codex() { return }
+        let launch = Config {}.launch()?
+        provide { AppServer.Open(launch) } {
+            let thread = thread_start(careful()?)?
+            let turn = thread.turn("Count from 1 to 200 with commas.")?
+            defer TurnHandle.close(move turn)
+            turn.interrupt()?
+            assert statuses_in(rest_of(mut turn)?).len() == 1
+            let next = thread.turn("Say 'ok' only.")?
+            defer TurnHandle.close(move next)
+            let ends = statuses_in(rest_of(mut next)?)
+            assert ends == [.Completed] || ends == [.Failed]
+        }
+    }
+}

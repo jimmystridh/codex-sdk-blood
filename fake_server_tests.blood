@@ -1,0 +1,372 @@
+namespace codex
+
+/// What the model says next in a turn of the fake app server.
+priv struct Reply {
+    /// Text that arrives bit by bit, as one more message.
+    deltas: Vec<str> = [],
+    messages: Vec<Spoken> = [],
+    usage: TokenUsageBreakdown = TokenUsageBreakdown { cached_input_tokens: 0, input_tokens: 1, output_tokens: 1, reasoning_output_tokens: 0, total_tokens: 2 },
+    /// Why the turn fails. Empty if it doesn't.
+    failure: str = "",
+    /// Whether the model keeps working until somebody steers, joins or interrupts the turn.
+    holds: bool = false,
+}
+
+priv struct Spoken { text: str, phase: Option<MessagePhase> = .None }
+
+priv fn says(text: str) -> Reply { Reply { messages: [Spoken { text: text.clone() }] } }
+
+priv fn says_all(texts: Vec<str>) -> Reply { Reply { messages: texts.map { text => Spoken { text: text.clone() } } } }
+
+priv fn streams(parts: Vec<str>) -> Reply { Reply { deltas: parts.clone() } }
+
+/// A line that reached the fake app server.
+@derive(Eq, Show)
+priv struct Heard {
+    method: str = "",
+    id: str = "",
+    /// The text of `params`, or of `result` if the line answers a request.
+    body: str = "",
+}
+
+priv const HANG_UP: str = "<hang up>"
+
+/// Steers the app server that [[FakeWire]] pretends to be.
+priv shareable service FakeServer {
+    /// Queues what the model says when it's asked next.
+    fn model_will_say(reply: Reply);
+    /// Sends `lines` when the next request for `method` arrives, instead of what usually follows.
+    /// `<id>` in a line stands for the id of that request. [[HANG_UP]] closes the output.
+    fn will_answer(method: str, lines: Vec<str>);
+    fn emit(line: str);
+    /// Closes the output once everything before has been read.
+    fn hang_up();
+    /// How many more bytes the input takes. Unlimited to begin with.
+    fn take_only(bytes: u64);
+    fn heard() -> Vec<Heard>;
+    fn heard_of(method: str) -> Vec<std.json.Value> fails { std.json.Bad };
+}
+
+/// An app server without a process. It keeps threads and turns the way the real one does, as far as
+/// the tests need it, and takes what the model says from the test.
+priv layer FakeWire: Wire, FakeServer {
+    let state: std.sync.Mutex<FakeState> = std.sync.Mutex.new(FakeState {})
+
+    fn write(bytes: [u8]) -> u64 fails { Error } { fake_write(state, bytes) }
+    fn read(mut into: std.bytes.Bytes, wait_ns: u64) -> Received fails { Error } { fake_read(state, mut into, wait_ns) }
+    fn log_tail() -> str { "the fake has nothing to log" }
+    fn hide_log() {}
+
+    fn model_will_say(reply: Reply) { fake_change(state, .Say { reply: reply.clone() }) }
+    fn will_answer(method: str, lines: Vec<str>) { fake_change(state, .Answer { method: method.clone(), lines: lines.clone() }) }
+    fn emit(line: str) { fake_change(state, .Emit { line: line.clone() }) }
+    fn hang_up() { fake_change(state, .HangUp) }
+    fn take_only(bytes: u64) { fake_change(state, .TakeOnly { bytes }) }
+    fn heard() -> Vec<Heard> { fake_heard(state) }
+    fn heard_of(method: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+        let found: Vec<std.json.Value> = []
+        for h in fake_heard(state) { if h.method == method { found.push(std.json.decode<std.json.Value>(h.body)?) } }
+        found
+    }
+}
+
+priv shareable service Inside {
+    /// How many turns the connection still holds events for.
+    fn kept_turns() -> u64;
+}
+
+/// A connection over a wire that somebody else provides, with a look at what it keeps.
+priv layer ServerOverWire(launch: Launch): AppServer, Inside needs { Wire, Approvals, std.sys.Process, std.sys.Fs, std.sys.Random } fails { Error } {
+    let connection: Connection = connect(launch)?
+    defer close_connection(move connection)
+
+    fn metadata() -> Metadata { connection.metadata.clone() }
+    fn call(method: str, params: Option<str>) -> str fails { Error } { call_server(connection, method, params)? }
+    fn tell(method: str, params: Option<str>) fails { Error } { notify(connection.session, method, params)? }
+    fn start_turn(thread_id: str, params: str) -> (str, Subscription) fails { Error } { start_followed_turn(connection, thread_id, params)? }
+    fn follow_turn(turn_id: str) -> Subscription { follow(connection.session, turn_id) }
+    fn next_event(subscription: Subscription) -> Notification fails { Error } { wait_for_notification(connection.session, .Event { subscription: subscription.id })? }
+    fn unfollow(subscription: Subscription) { stop_following(connection.session, subscription) }
+    fn next_login_event(login_id: str) -> Notification fails { Error } { wait_for_notification(connection.session, .Login { login_id: login_id.clone() })? }
+    fn next_notification() -> Notification fails { Error } { wait_for_notification(connection.session, .OtherNotification)? }
+    fn kept_turns() -> u64 { connection.session.with(|mut s: Session| -> u64 { s.router.turns.len() }) }
+}
+
+priv enum FakeChange {
+    Say { reply: Reply },
+    Answer { method: str, lines: Vec<str> },
+    Emit { line: str },
+    HangUp,
+    TakeOnly { bytes: u64 },
+}
+
+priv struct FakeState {
+    input: std.bytes.Bytes = std.bytes.Bytes.new(),
+    room: Option<u64> = .None,
+    heard: Vec<Heard> = [],
+    replies: std.VecDeque<Reply> = std.VecDeque.new(),
+    answers: Map<str, std.VecDeque<Vec<str>>> = Map.new(),
+    /// Lines in the order they go out.
+    output: std.VecDeque<str> = std.VecDeque.new(),
+    /// Lines about each turn. Those of different turns go out in turns.
+    streams: Vec<FakeStream> = [],
+    next_stream: u64 = 0,
+    closed: bool = false,
+    threads: std.OrderedMap<str, FakeThread> = std.OrderedMap.new(),
+    last_id: u64 = 0,
+}
+
+priv struct FakeStream { turn_id: str, lines: std.VecDeque<str> = std.VecDeque.new() }
+
+priv struct FakeThread {
+    record: ThreadRecord,
+    approval_policy: std.json.Value = .Str { value: "never" },
+    is_archived: bool = false,
+    /// The turn that runs, and what the model hasn't finished saying in it.
+    active: Option<Turn> = .None,
+    unfinished: Reply = Reply {},
+}
+
+priv fn fake_change(state: std.sync.Mutex<FakeState>, change: FakeChange) {
+    state.with(|mut f: FakeState| -> () {
+        match change {
+            .Say { reply } => f.replies.push_back(reply.clone()),
+            .Answer { method, lines } => {
+                let at = f.answers.ensure(method.clone(), std.VecDeque.new())
+                f.answers.with_value_mut(at) { mut waiting => waiting.push_back(lines.clone()) }
+            },
+            .Emit { line } => f.output.push_back(line.clone()),
+            .HangUp => f.closed = true,
+            .TakeOnly { bytes } => f.room = .Some(bytes),
+        }
+    })
+}
+
+priv fn fake_heard(state: std.sync.Mutex<FakeState>) -> Vec<Heard> { state.with(|mut f: FakeState| -> Vec<Heard> { f.heard.clone() }) }
+
+priv fn fake_write(state: std.sync.Mutex<FakeState>, bytes: [u8]) -> u64 {
+    state.with(|mut f: FakeState| -> u64 {
+        let count = std.num.min(bytes.len(), f.room ?? bytes.len())
+        if f.room is .Some(room) { f.room = .Some(room - count) }
+        f.input.push_bytes(bytes[0..count])
+        f.obey()
+        count
+    })
+}
+
+priv fn fake_read(state: std.sync.Mutex<FakeState>, mut into: std.bytes.Bytes, wait_ns: u64) -> Received {
+    match state.with(|mut f: FakeState| -> FakeOutput { f.speak() }) {
+        .Line { text } => {
+            into.push_str(text)
+            into.push_byte('\n')
+            .Bytes
+        },
+        .Silence => {
+            let nothing = std.sync.WaitFlag.new()
+            let _ = nothing.wait_cancel(.Some(std.num.min(wait_ns, 1_000_000)))
+            std.sync.WaitFlag.close(move nothing)
+            .Nothing
+        },
+        .End => .Closed,
+    }
+}
+
+priv enum FakeOutput { Line { text: str }, Silence, End }
+
+priv fn FakeState.speak(mut f: FakeState) -> FakeOutput {
+    if f.output.pop_front() is .Some(line) { return .Line { text: line.clone() } }
+    for _ in 0..f.streams.len() {
+        f.next_stream = (f.next_stream + 1) % f.streams.len()
+        if f.streams[f.next_stream].lines.pop_front() is .Some(line) { return .Line { text: line.clone() } }
+    }
+    if f.closed { .End } else { .Silence }
+}
+
+priv fn FakeState.obey(mut f: FakeState) {
+    while first_newline(f.input.view_of()) is .Some(end) {
+        let line = std.text.from_utf8_lossy(f.input.view_of()[0..end])
+        f.input.consume(end + 1)
+        f.hear(line)
+    }
+}
+
+priv fn FakeState.hear(mut f: FakeState, line: str) {
+    let whole = std.json.Cursor.new(line)
+    let id = member_text(whole, "id") ?? ""
+    let method = member<str>(whole, "method") ?? ""
+    let body = member_text(whole, "params") ?? member_text(whole, "result") ?? "null"
+    f.heard.push(Heard { method: method.clone(), id: id.clone(), body: body.clone() })
+    if method.is_empty() || id.is_empty() { return }
+    if f.answers.contains(method) {
+        let lines: Option<Vec<str>> = .None
+        let _ = f.answers.modify(method) { mut waiting => lines = waiting.pop_front() }
+        if lines is .Some(given) {
+            for l in given { if l == HANG_UP { f.closed = true } else { f.output.push_back(l.replace("<id>", id)) } }
+            return
+        }
+    }
+    f.output.push_back("{\"id\":$id,${f.reply_to(method, std.json.Cursor.new(body))}}")
+}
+
+priv fn first_newline(bytes: [u8]) -> Option<u64> {
+    for i in 0..bytes.len() { if bytes[i] == '\n' { return .Some(i) } }
+    .None
+}
+
+priv fn member_text(object: std.json.Cursor, key: str) -> Option<str> { try { raw_member(object, key)? } catch { std.json.Bad { .. } => .None } }
+
+priv fn member<T: std.Json>(params: std.json.Cursor, key: str) -> Option<T> {
+    let text = member_text(params, key)?
+    try { .Some(std.json.decode<T>(text)?) } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn text_or(params: std.json.Cursor, key: str, otherwise: str) -> str { member<str>(params, key) ?? otherwise.clone() }
+
+priv fn flag_or(params: std.json.Cursor, key: str, otherwise: bool) -> bool { member<bool>(params, key) ?? otherwise }
+
+priv fn result_of<T: std.Json>(value: T) -> str { "\"result\":${std.json.encode(value)}" }
+
+priv fn FakeState.fresh(mut f: FakeState, kind: str) -> str {
+    f.last_id += 1
+    "$kind-${f.last_id}"
+}
+
+/// The `result` or `error` member that answers a request. What a turn does goes to its stream.
+priv fn FakeState.reply_to(mut f: FakeState, method: str, params: std.json.Cursor) -> str {
+    let thread_id = text_or(params, "threadId", "")
+    if method == "initialize" { return "\"result\":{\"userAgent\":\"codex_cli_rs/0.180.0 (Fake 1.0; arm64)\",\"codexHome\":\"/fake\",\"platformFamily\":\"unix\",\"platformOs\":\"macos\"}" }
+    if method == "model/list" { return "\"result\":{\"data\":[],\"nextCursor\":null}" }
+    if method == "account/read" { return "\"result\":{\"account\":null,\"requiresOpenaiAuth\":true}" }
+    if method == "account/logout" { return "\"result\":{}" }
+    if method == "account/login/start" { return login_answer(text_or(params, "type", "")) }
+    if method == "account/login/cancel" { return "\"result\":{\"status\":\"canceled\"}" }
+    if method == "thread/start" {
+        let id = f.fresh("thread")
+        return f.open_thread(id, [], .Str { value: "never" }, params)
+    }
+    if method == "thread/list" {
+        let archived = flag_or(params, "archived", false)
+        let found: Vec<ThreadRecord> = []
+        f.threads.for_each { _, t => if t.is_archived == archived { found.push(t.record.clone()) } }
+        return result_of(ThreadListResponse { data: found })
+    }
+    let thread = f.threads.get_cloned(thread_id) ?? return "\"error\":{\"code\":-32600,\"message\":\"thread not found: $thread_id\"}"
+    if method == "thread/resume" { return f.open_thread(thread_id, thread.record.turns, thread.approval_policy, params) }
+    if method == "thread/fork" {
+        let id = f.fresh("thread")
+        return f.open_thread(id, thread.record.turns, thread.approval_policy, params)
+    }
+    if method == "thread/read" {
+        if !flag_or(params, "includeTurns", false) { thread.record.turns = [] }
+        return result_of(ThreadReadResponse { thread: thread.record })
+    }
+    if method == "thread/name/set" { thread.record.name = .Some(text_or(params, "name", "")) }
+    if method == "thread/archive" { thread.is_archived = true }
+    if method == "thread/unarchive" { thread.is_archived = false }
+    if method == "turn/interrupt" { f.finish_turn(mut thread, .Interrupted, "") }
+    if method == "turn/start" || method == "turn/steer" { return f.take_input(move thread, method, params) }
+    let record = thread.record.clone()
+    f.threads.insert(thread_id, move thread)
+    if method == "thread/unarchive" { result_of(ThreadReadResponse { thread: record }) } else { "\"result\":{}" }
+}
+
+priv fn login_answer(kind: str) -> str {
+    if kind == "chatgpt" { return "\"result\":{\"type\":\"chatgpt\",\"loginId\":\"login-1\",\"authUrl\":\"https://auth.example.test/?state=secret-state\"}" }
+    if kind == "chatgptDeviceCode" { return "\"result\":{\"type\":\"chatgptDeviceCode\",\"loginId\":\"login-2\",\"verificationUrl\":\"https://auth.example.test/device\",\"userCode\":\"SECRET-CODE\"}" }
+    "\"result\":{\"type\":\"$kind\"}"
+}
+
+/// Starts, resumes or forks a thread: the answers look the same.
+priv fn FakeState.open_thread(mut f: FakeState, id: str, turns: Vec<Turn>, policy: std.json.Value, params: std.json.Cursor) -> str {
+    let approval_policy = member<std.json.Value>(params, "approvalPolicy") ?? policy.clone()
+    let record = ThreadRecord {
+        id: id.clone(), session_id: id.clone(), cli_version: "0.180.0", created_at: 1, updated_at: 1, cwd: "/work", ephemeral: false,
+        model_provider: "mock_provider", preview: "", source: .AppServer, status: .Idle { value: IdleThreadStatus {} }, turns: turns.clone(),
+    }
+    if f.threads.get_cloned(id) is .Some(known) { record.name = known.record.name.clone() }
+    f.threads.insert(id.clone(), FakeThread { record: record.clone(), approval_policy: approval_policy.clone() })
+    if flag_or(params, "excludeTurns", false) { record.turns = [] }
+    "\"result\":{\"approvalPolicy\":${approval_policy.encode()},\"approvalsReviewer\":\"user\",\"cwd\":\"/work\",\"model\":\"mock-model\",\"modelProvider\":\"mock_provider\",\"sandbox\":{\"type\":\"readOnly\"},\"thread\":${std.json.encode(record)}}"
+}
+
+priv fn FakeState.tell<T: std.Json>(mut f: FakeState, turn_id: str, method: str, params: T) {
+    let line = "{\"method\":\"$method\",\"params\":${std.json.encode(params)}}"
+    for i in 0..f.streams.len() {
+        if f.streams[i].turn_id == turn_id {
+            f.streams[i].lines.push_back(line)
+            return
+        }
+    }
+    let stream = FakeStream { turn_id: turn_id.clone() }
+    stream.lines.push_back(line)
+    f.streams.push(move stream)
+}
+
+/// Starts a turn or adds to the one that runs, and lets the model speak.
+priv fn FakeState.take_input(mut f: FakeState, move thread: FakeThread, method: str, params: std.json.Cursor) -> str {
+    let id = thread.record.id.clone()
+    if member<std.json.Value>(params, "approvalPolicy") is .Some(policy) { thread.approval_policy = policy.clone() }
+    let joins = thread.active.is_some()
+    if method == "turn/steer" && !joins { return "\"error\":{\"code\":-32600,\"message\":\"no active turn to steer\"}" }
+    let turn = thread.active.clone() ?? Turn { id: f.fresh("turn"), items: [], status: .InProgress }
+    let turn_id = turn.id.clone()
+    if !joins { f.tell(turn_id, "turn/started", TurnStartedNotification { thread_id: id.clone(), turn: turn.clone() }) }
+    thread.active = .Some(turn)
+    if joins {
+        let before = std.mem.replace(mut thread.unfinished, Reply {})
+        f.finish_messages(mut thread, before)
+    }
+    let output = member<FakeToolOutput>(params, "toolOutput")
+    if output is .Some(o) {
+        f.add_item(mut thread, .FunctionCallOutput { value: FunctionCallOutputThreadItem { id: f.fresh("item"), name: o.name, tool_namespace: o.tool_namespace, output: o.output, started_at_ms: .Some(1), completed_at_ms: .Some(2) } })
+    } else {
+        let content = member<Vec<UserInput>>(params, "input") ?? []
+        f.add_item(mut thread, .UserMessage { value: UserMessageThreadItem { id: f.fresh("item"), content } })
+    }
+    let reply = f.replies.pop_front() ?? Reply { failure: "the test queued nothing for the model to say" }
+    let message_id = f.fresh("item")
+    for delta in reply.deltas {
+        f.tell(turn_id, "item/agentMessage/delta", AgentMessageDeltaNotification { delta: delta.clone(), item_id: message_id.clone(), thread_id: id.clone(), turn_id: turn_id.clone() })
+    }
+    if reply.holds { thread.unfinished = reply.clone() } else {
+        f.finish_messages(mut thread, reply)
+        f.tell(turn_id, "thread/tokenUsage/updated", ThreadTokenUsageUpdatedNotification { thread_id: id.clone(), turn_id: turn_id.clone(), token_usage: ThreadTokenUsage { last: reply.usage, total: reply.usage } })
+        f.finish_turn(mut thread, if reply.failure.is_empty() { .Completed } else { .Failed }, reply.failure)
+    }
+    f.threads.insert(id, move thread)
+    if method == "turn/steer" { "\"result\":{\"turnId\":\"$turn_id\"}" } else { "\"result\":{\"turn\":{\"id\":\"$turn_id\",\"items\":[],\"status\":\"inProgress\"}}" }
+}
+
+@derive(std.Json)
+priv struct FakeToolOutput { name: str, @std.Json(rename: "namespace") tool_namespace: Option<str> = .None, output: std.json.Value }
+
+priv fn FakeState.add_item(mut f: FakeState, mut thread: FakeThread, item: ThreadItem) {
+    let turn = thread.active.clone() ?? return
+    turn.items.push(item.clone())
+    f.tell(turn.id, "item/started", ItemStartedNotification { item: item.clone(), started_at_ms: 1, thread_id: thread.record.id.clone(), turn_id: turn.id.clone() })
+    f.tell(turn.id, "item/completed", ItemCompletedNotification { item: item.clone(), completed_at_ms: 2, thread_id: thread.record.id.clone(), turn_id: turn.id.clone() })
+    thread.active = .Some(turn)
+}
+
+priv fn FakeState.finish_messages(mut f: FakeState, mut thread: FakeThread, reply: Reply) {
+    let messages = reply.messages.clone()
+    if !reply.deltas.is_empty() { messages.push(Spoken { text: std.text.join(reply.deltas, "") }) }
+    for m in messages {
+        f.add_item(mut thread, .AgentMessage { value: AgentMessageThreadItem { id: f.fresh("item"), text: m.text.clone(), phase: m.phase.clone() } })
+    }
+}
+
+priv fn FakeState.finish_turn(mut f: FakeState, mut thread: FakeThread, status: TurnStatus, failure: str) {
+    let turn = thread.active.clone() ?? return
+    turn.status = status.clone()
+    turn.started_at = .Some(1)
+    turn.completed_at = .Some(2)
+    turn.duration_ms = .Some(1_000)
+    if !failure.is_empty() { turn.error = .Some(TurnError { message: failure.clone() }) }
+    let shown = turn.clone()
+    shown.items = []
+    f.tell(turn.id, "turn/completed", TurnCompletedNotification { thread_id: thread.record.id.clone(), turn: shown })
+    thread.record.turns.push(turn)
+    thread.active = .None
+    thread.unfinished = Reply {}
+}

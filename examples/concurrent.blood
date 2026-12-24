@@ -1,0 +1,33 @@
+/// Runs two turns at once and prints what each does: `blood run examples.concurrent.main`.
+/// It starts the real Codex CLI with your own login.
+namespace examples.concurrent
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    try {
+        let launch = codex.Config {}.launch()?
+        provide { std.tasks.PoolTasks, codex.Approvals.Accept, codex.AppServer.Open(launch) } {
+            let _ = all { watch("one", "Name a river.")?, watch("two", "Name a mountain.")? }
+        }
+        0
+    } catch {
+        std.sys.IoError { kind, .. } => complain("can't write: $kind"),
+        error => complain(error.message()),
+    }
+}
+
+priv fn complain(problem: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("concurrent: $problem")
+    1
+}
+
+priv fn watch(name: str, prompt: str) needs { codex.AppServer, std.sys.Stdio } fails { codex.Error, std.sys.IoError } {
+    let turn = codex.thread_start()?.turn(prompt)?
+    defer codex.TurnHandle.close(move turn)
+    while turn.next()? is .Some(event) {
+        match event.payload {
+            .AgentMessageDelta(update) => std.sys.Stdio.write_out("$name: ${update.delta}\n")?,
+            .TurnCompleted(done) => std.sys.Stdio.write_out("$name: ${done.turn.status.name()}\n")?,
+            _ => {},
+        }
+    }
+}

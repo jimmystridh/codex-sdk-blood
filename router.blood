@@ -1,0 +1,196 @@
+namespace codex
+
+/// The events of one turn that somebody hasn't read yet.
+priv struct TurnLog {
+    thread_id: Option<str> = .None,
+    unread: std.VecDeque<Notification> = std.VecDeque.new(),
+    /// The number of the oldest event in `unread`. Events are numbered from 0 for each turn.
+    oldest: u64 = 0,
+    /// The number of the next event for each subscription.
+    cursors: Map<u64, u64> = Map.new(),
+    completed: bool = false,
+}
+
+priv fn TurnLog.end(log: TurnLog) -> u64 { log.oldest + log.unread.len() }
+
+/// What came back for a request.
+priv enum Answer { Result { json: str }, Refused { error: RpcError }, Unreadable }
+
+/// Decides who gets each message from the app server. Holds what has arrived and isn't fetched yet.
+priv struct Router {
+    /// Requests in flight. `.None` until the answer is here.
+    answers: Map<str, Option<Answer>> = Map.new(),
+    turns: Map<str, TurnLog> = Map.new(),
+    /// The turn that each subscription follows.
+    subscriptions: Map<u64, str> = Map.new(),
+    last_subscription: u64 = 0,
+    /// Threads with a `turn/start` request in flight, and where the turns stood when it was sent.
+    /// Events since then belong to whoever sent it, even if they arrive before the response that
+    /// says which turn it is.
+    starting: Map<str, Map<str, u64>> = Map.new(),
+    logins: Map<str, Notification> = Map.new(),
+    /// What concerns neither a turn nor a login.
+    others: std.VecDeque<Notification> = std.VecDeque.new(),
+    /// Why nothing more will arrive.
+    failure: Option<Error> = .None,
+}
+
+/// The most notifications to keep for [[next_notification]]. A program that never asks for them
+/// would otherwise collect them for as long as it runs.
+priv const MOST_OTHERS: u64 = 4_096
+
+priv const TURN_COMPLETED: str = "turn/completed"
+
+priv fn route(mut r: Router, move message: Routed) {
+    let Routed { notification, turn_id, thread_id, login_id } = move message
+    if login_id is .Some(id) {
+        r.logins.insert(id.clone(), move notification)
+        return
+    }
+    let .Some(turn) = turn_id else {
+        if r.others.len() == MOST_OTHERS { let _ = r.others.pop_front() }
+        r.others.push_back(move notification)
+        return
+    }
+    let at = r.turns.ensure(turn.clone(), TurnLog {})
+    r.turns.with_value_mut(at) { mut log =>
+        if thread_id.is_some() { log.thread_id = thread_id.clone() }
+        if notification.method == TURN_COMPLETED { log.completed = true }
+        log.unread.push_back(notification.clone())
+    }
+    forget_read_events(mut r, turn)
+}
+
+/// Drops the events of `turn` that every subscription has read, and the whole log once it has no
+/// subscriptions. Keeps all while a start request might still claim them.
+priv fn forget_read_events(mut r: Router, turn: str) {
+    let .Some(log) = r.turns.get_view(turn) else { return }
+    let claimable = if log.thread_id is .Some(thread) { r.starting.contains(thread) } else { !r.starting.is_empty() }
+    if claimable { return }
+    if log.cursors.is_empty() {
+        let _ = r.turns.remove(turn)
+        return
+    }
+    let needed = log.end()
+    for cursor in log.cursors.values_view() { needed = std.num.min(needed, cursor) }
+    let _ = r.turns.modify(turn) { mut kept =>
+        while kept.oldest < needed {
+            let _ = kept.unread.pop_front()
+            kept.oldest += 1
+        }
+    }
+}
+
+/// Follows `turn` from its next event on.
+priv fn subscribe(mut r: Router, turn: str) -> u64 {
+    let from = if r.turns.get_view(turn) is .Some(log) { log.end() } else { 0 }
+    subscribe_from(mut r, turn, from)
+}
+
+priv fn subscribe_from(mut r: Router, turn: str, from: u64) -> u64 {
+    r.last_subscription += 1
+    let id = r.last_subscription
+    let at = r.turns.ensure(turn.clone(), TurnLog {})
+    r.turns.with_value_mut(at) { mut log => log.cursors.insert(id, from) }
+    r.subscriptions.insert(id, turn.clone())
+    id
+}
+
+priv fn unsubscribe(mut r: Router, subscription: u64) {
+    let .Some(turn) = r.subscriptions.remove(subscription) else { return }
+    let _ = r.turns.modify(turn) { mut log =>
+        let _ = log.cursors.remove(subscription)
+    }
+    forget_read_events(mut r, turn)
+}
+
+/// The next event for `subscription`, or `.None` if it isn't here yet.
+priv fn next_event(mut r: Router, subscription: u64) -> Option<Notification> fails { Error } {
+    let turn = r.subscriptions.lookup(subscription) ?? fail Error.TransportClosed { message: "Turn subscription closed" }
+    let .Some(log) = r.turns.get_view(turn) else { return .None }
+    let cursor = log.cursors.lookup(subscription) ?? log.end()
+    if log.unread.get(cursor - log.oldest) is .Some(event) {
+        let found = event.to_owned()
+        let _ = r.turns.modify(turn) { mut kept => kept.cursors.insert(subscription, cursor + 1) }
+        forget_read_events(mut r, turn)
+        return .Some(move found)
+    }
+    if log.completed { fail .TransportClosed { message: "Turn is no longer streaming" } }
+    if r.failure is .Some(why) { fail why.clone() }
+    .None
+}
+
+/// Notes that a `turn/start` request for `thread_id` is on its way. `false` if one is already.
+priv fn begin_start(mut r: Router, thread_id: str) -> bool fails { Error } {
+    if r.failure is .Some(why) { fail why.clone() }
+    if r.starting.contains(thread_id) { return false }
+    let cursors: Map<str, u64> = Map.new()
+    r.turns.for_each { turn, log => cursors.insert(turn.clone(), log.end()) }
+    r.starting.insert(thread_id.clone(), move cursors)
+    true
+}
+
+/// Follows `turn` from the moment its start request was sent.
+priv fn claim_start(mut r: Router, thread_id: str, turn: str) -> u64 {
+    let from = if r.starting.get_view(thread_id) is .Some(cursors) { cursors.lookup(turn) ?? 0 } else { 0 }
+    let subscription = subscribe_from(mut r, turn, from)
+    let _ = r.turns.modify(turn) { mut log => log.thread_id = .Some(thread_id.clone()) }
+    subscription
+}
+
+/// Ends what [[begin_start]] began, whether or not somebody claimed the turn.
+priv fn end_start(mut r: Router, thread_id: str) {
+    let _ = r.starting.remove(thread_id)
+    for turn in r.turns.keys() { forget_read_events(mut r, turn) }
+}
+
+/// The completion of a login, or `.None` if it isn't here yet.
+priv fn take_login(mut r: Router, login_id: str) -> Option<Notification> fails { Error } {
+    let done = r.logins.remove(login_id)
+    if done.is_none() && r.failure is .Some(why) { fail why.clone() }
+    done
+}
+
+priv fn take_other(mut r: Router) -> Option<Notification> fails { Error } {
+    let next = r.others.pop_front()
+    if next.is_none() && r.failure is .Some(why) { fail why.clone() }
+    next
+}
+
+/// The answer to request `id`, or `.None` if it isn't here yet.
+priv fn take_answer(mut r: Router, id: str) -> Option<Answer> fails { Error } {
+    if r.answers.get_view(id) is .Some(.Some(_)) { return r.answers.remove(id).unwrap_or(.None) }
+    if r.failure is .Some(why) {
+        let _ = r.answers.remove(id)
+        fail why.clone()
+    }
+    .None
+}
+
+priv fn deliver_answer(mut r: Router, id: str, move answer: Answer) {
+    if r.answers.contains(id) { r.answers.insert(id.clone(), .Some(move answer)) }
+}
+
+/// What a task can wait for.
+priv enum Wanted {
+    Answer { request: str },
+    Event { subscription: u64 },
+    Login { login_id: str },
+    OtherNotification,
+    /// That no other `turn/start` request for this thread is in flight.
+    StartingPlace { thread_id: str },
+}
+
+priv enum Found { Answer { answer: Answer }, Notification { notification: Notification }, StartingPlace }
+
+/// Takes what is wanted out of the router, or gives `.None` if it isn't here yet.
+priv fn find(mut r: Router, wanted: Wanted) -> Option<Found> fails { Error } {
+    let notification = match wanted {
+        .Answer { request } => return if take_answer(mut r, request)? is .Some(answer) { .Some(.Answer { answer: answer.clone() }) } else { .None },
+        .StartingPlace { thread_id } => return if begin_start(mut r, thread_id)? { .Some(.StartingPlace) } else { .None },
+        .Event { subscription } => next_event(mut r, subscription)?,
+        .Login { login_id } => take_login(mut r, login_id)?,
+        .OtherNotification => take_other(mut r)?,
+    }
+    if notification is .Some(n) { .Some(.Notification { notification: n.clone() }) } else { .None }
+}

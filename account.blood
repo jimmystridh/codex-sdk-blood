@@ -1,0 +1,106 @@
+namespace codex
+
+/// A login that a person finishes in a browser. It shows nothing of its address, which lets
+/// whoever has it take part in the login.
+@derive(Eq)
+pub struct ChatgptLoginHandle {
+    pub login_id: str,
+    /// Where the person has to go.
+    pub auth_url: str,
+}
+
+/// A login that a person finishes on another device. Its address and code stay out of logs.
+@derive(Eq)
+pub struct DeviceCodeLoginHandle {
+    pub login_id: str,
+    /// Where the person has to go.
+    pub verification_url: str,
+    /// What the person has to enter there.
+    pub user_code: str,
+}
+
+impl Show for ChatgptLoginHandle {
+    fn show(h: Self, mut out: str) { out.push("ChatgptLoginHandle { login_id: ${h.login_id}, auth_url: $HIDDEN }") }
+}
+
+impl Show for DeviceCodeLoginHandle {
+    fn show(h: Self, mut out: str) { out.push("DeviceCodeLoginHandle { login_id: ${h.login_id}, verification_url: $HIDDEN, user_code: $HIDDEN }") }
+}
+
+/// Logs in with an API key. An error never repeats the key, even if the app server does.
+pub fn login_api_key(api_key: str) needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("type", "apiKey")
+        w.field_str("apiKey", api_key)
+    }
+    let .ApiKey(_) = call<LoginAccountResponse>("account/login/start", w.finish())? else {
+        fail .InvalidResponse { message: "unexpected API key login response" }
+    }
+}
+
+priv const HIDDEN: str = "[hidden]"
+
+/// Starts to log in to ChatGPT with a browser on this machine.
+pub fn login_chatgpt() -> ChatgptLoginHandle needs { AppServer } fails { Error } {
+    match call<LoginAccountResponse>("account/login/start", "{\"type\":\"chatgpt\"}")? {
+        .Chatgpt(login) => ChatgptLoginHandle { login_id: login.login_id, auth_url: login.auth_url },
+        _ => fail .InvalidResponse { message: "unexpected ChatGPT login response" },
+    }
+}
+
+/// Starts to log in to ChatGPT with a browser anywhere, by means of a code.
+pub fn login_chatgpt_device_code() -> DeviceCodeLoginHandle needs { AppServer } fails { Error } {
+    match call<LoginAccountResponse>("account/login/start", "{\"type\":\"chatgptDeviceCode\"}")? {
+        .ChatgptDeviceCode(login) => DeviceCodeLoginHandle { login_id: login.login_id, verification_url: login.verification_url, user_code: login.user_code },
+        _ => fail .InvalidResponse { message: "unexpected device-code login response" },
+    }
+}
+
+/// Waits until this login has succeeded or failed.
+pub fn ChatgptLoginHandle.wait(h: ChatgptLoginHandle) -> AccountLoginCompletedNotification needs { AppServer } fails { Error } { wait_for_login(h.login_id)? }
+
+/// Gives this login up.
+pub fn ChatgptLoginHandle.cancel(h: ChatgptLoginHandle) -> CancelLoginAccountResponse needs { AppServer } fails { Error } { cancel_login(h.login_id)? }
+
+/// Waits until this login has succeeded or failed.
+pub fn DeviceCodeLoginHandle.wait(h: DeviceCodeLoginHandle) -> AccountLoginCompletedNotification needs { AppServer } fails { Error } { wait_for_login(h.login_id)? }
+
+/// Gives this login up.
+pub fn DeviceCodeLoginHandle.cancel(h: DeviceCodeLoginHandle) -> CancelLoginAccountResponse needs { AppServer } fails { Error } { cancel_login(h.login_id)? }
+
+priv fn wait_for_login(login_id: str) -> AccountLoginCompletedNotification needs { AppServer } fails { Error } {
+    loop {
+        if AppServer.next_login_event(login_id)?.payload is .AccountLoginCompleted(done) { return done.clone() }
+    }
+}
+
+priv fn cancel_login(login_id: str) -> CancelLoginAccountResponse needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w => w.field_str("loginId", login_id) }
+    call<CancelLoginAccountResponse>("account/login/cancel", w.finish())?
+}
+
+/// Who is logged in. With `refresh_token` the app server renews the login first.
+pub fn account(refresh_token: bool = false) -> GetAccountResponse needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w => w.field_bool("refreshToken", refresh_token) }
+    call<GetAccountResponse>("account/read", w.finish())?
+}
+
+/// Logs out.
+pub fn logout() needs { AppServer } fails { Error } { let _ = AppServer.call("account/logout", .None)? }
+
+/// The models that Codex offers. The hidden ones are those that it doesn't show in a menu.
+pub fn models(include_hidden: bool = false) -> ModelListResponse needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w => w.field_bool("includeHidden", include_hidden) }
+    call<ModelListResponse>("model/list", w.finish())?
+}
+
+/// What the app server said about itself when the connection opened.
+pub fn metadata() -> Metadata needs { AppServer } { AppServer.metadata() }
+
+/// Waits for the next notification that concerns neither a turn nor a login. The connection keeps
+/// the latest 4,096 that nobody has asked for.
+pub fn next_notification() -> Notification needs { AppServer } fails { Error } { AppServer.next_notification()? }

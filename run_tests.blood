@@ -1,0 +1,140 @@
+namespace codex
+
+/// Starts a thread and runs one turn in it. Tests of Python's async client fork this.
+priv fn ask(prompt: str) -> TurnResult needs { AppServer } fails { Error } { thread_start()?.run(prompt)? }
+
+priv fn agent_texts(items: Vec<ThreadItem>) -> Vec<str> {
+    let texts: Vec<str> = []
+    for item in items { if item is .AgentMessage(message) { texts.push(message.text.clone()) } }
+    texts
+}
+
+/// The text of the first input of each `turn/start` request, and of each `turn/steer` one.
+priv fn asked_texts() -> Vec<str> needs { FakeServer } fails { std.json.Bad } {
+    let texts: Vec<str> = []
+    for h in FakeServer.heard() {
+        if h.method == "turn/start" || h.method == "turn/steer" { texts.push(first_text(std.json.decode<HeardInput>(h.body)?)) }
+    }
+    texts
+}
+
+priv fn first_text(given: HeardInput) -> str { if given.input.get_view(0) is .Some(.Text(text)) { text.text.clone() } else { "" } }
+
+/// The text of one member in every request for `method`, or an empty text where it's missing.
+priv fn heard_texts(method: str, key: str) -> Vec<str> needs { FakeServer } fails { std.json.Bad } {
+    FakeServer.heard_of(method)?.map { params => text_at(params, key) ?? "" }
+}
+
+@derive(std.Json)
+priv struct HeardInput { input: Vec<UserInput> }
+
+test "sync thread run uses mock responses" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("Hello from the mock."))
+        let result = thread_start()?.run("hello")?
+        assert result.final_response == .Some("Hello from the mock.")
+        assert agent_texts(result.items) == ["Hello from the mock."]
+        assert result.usage.is_some()
+        assert asked_texts()? == ["hello"]
+    }
+}
+
+test "checkout supports new options and history selection" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("Options supported"))
+        let thread = thread_start()?
+        let result = thread.run("hello", TurnOptions { turn_service_tier: .Some("default"), source: .Some("automation") })?
+        let resumed = thread_resume(thread.id, ThreadResumeOptions { include_turns: .Some(false) })?
+        let forked = thread_fork(thread.id, ThreadForkOptions { include_turns: .Some(true) })?
+        assert result.final_response == .Some("Options supported")
+        assert resumed.id == thread.id
+        assert forked.id != thread.id
+        assert asked_texts()? == ["hello"]
+    }
+}
+
+test "run params and usage cross app server boundary" {
+    let usage = TokenUsageBreakdown { cached_input_tokens: 3, input_tokens: 11, output_tokens: 7, reasoning_output_tokens: 5, total_tokens: 18 }
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { messages: [Spoken { text: "overrides applied" }], usage })
+        let result = thread_start()?.run("use overrides", TurnOptions { model: .Some("mock-model-override") })?
+        assert result.final_response == .Some("overrides applied")
+        assert heard_texts("turn/start", "model")? == ["mock-model-override"]
+        assert result.usage == .Some(ThreadTokenUsage { last: usage, total: usage })
+        assert usage.cache_write_input_tokens == .Some(0)
+    }
+}
+
+test "async thread run uses mock responses" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("Hello async."))
+        let (result, listed) = all { ask("async hello")?, models()? }
+        assert result.final_response == .Some("Hello async.")
+        assert agent_texts(result.items) == ["Hello async."]
+        assert listed.data.is_empty()
+        assert asked_texts()? == ["async hello"]
+    }
+}
+
+test "sync turn result uses last unknown phase message" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says_all(["First message", "Second message"]))
+        let result = ask("case: last unknown phase wins")?
+        assert result.final_response == .Some("Second message")
+        assert agent_texts(result.items) == ["First message", "Second message"]
+    }
+}
+
+test "sync turn result preserves empty last message" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says_all(["First message", ""]))
+        let result = ask("case: empty last message")?
+        assert result.final_response == .Some("")
+        assert agent_texts(result.items) == ["First message", ""]
+    }
+}
+
+test "sync turn result does not promote commentary only to final" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { messages: [Spoken { text: "Commentary", phase: .Some(.Commentary) }] })
+        let result = ask("case: commentary only")?
+        assert result.final_response.is_none()
+        assert agent_texts(result.items) == ["Commentary"]
+    }
+}
+
+test "async turn result uses last unknown phase message" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says_all(["First async message", "Second async message"]))
+        let (result, _) = all { ask("case: async last unknown phase")?, models()? }
+        assert result.final_response == .Some("Second async message")
+        assert agent_texts(result.items) == ["First async message", "Second async message"]
+    }
+}
+
+test "async turn result does not promote commentary only to final" {
+    provide { std.tasks.PoolTasks, std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { messages: [Spoken { text: "Async commentary", phase: .Some(.Commentary) }] })
+        let (result, _) = all { ask("case: async commentary only")?, models()? }
+        assert result.final_response.is_none()
+        assert agent_texts(result.items) == ["Async commentary"]
+    }
+}
+
+test "thread run raises when real app server reports failed turn" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { failure: "boom from mock model" })
+        assert (try ask("trigger failure")).err() == .Some(.TurnFailed { message: "boom from mock model" })
+    }
+}
+
+test "final answer phase survives real app server mapping" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(Reply { messages: [Spoken { text: "Final answer", phase: .Some(.FinalAnswer) }, Spoken { text: "Commentary", phase: .Some(.Commentary) }, Spoken { text: "No phase" }] })
+        let result = ask("choose final answer")?
+        assert result.final_response == .Some("Final answer")
+        let phases: Vec<Option<MessagePhase>> = []
+        for item in result.items { if item is .AgentMessage(message) { phases.push(message.phase.clone()) } }
+        assert phases == [.Some(.FinalAnswer), .Some(.Commentary), .None]
+    }
+}

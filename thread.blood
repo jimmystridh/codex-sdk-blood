@@ -1,0 +1,90 @@
+namespace codex
+
+/// A conversation with Codex.
+@derive(Eq, Show)
+pub struct Thread { pub id: str }
+
+@derive(std.Json)
+priv struct WithThread { thread: WithId }
+
+/// Starts a conversation.
+pub fn thread_start(options: ThreadStartOptions = ThreadStartOptions {}) -> Thread needs { AppServer } fails { Error } {
+    Thread { id: call<WithThread>("thread/start", start_params(options))?.thread.id }
+}
+
+/// Continues a stored conversation.
+pub fn thread_resume(thread_id: str, options: ThreadResumeOptions = ThreadResumeOptions {}) -> Thread needs { AppServer } fails { Error } {
+    Thread { id: call<WithThread>("thread/resume", resume_params(thread_id, options))?.thread.id }
+}
+
+/// Copies a stored conversation and continues the copy.
+pub fn thread_fork(thread_id: str, options: ThreadForkOptions = ThreadForkOptions {}) -> Thread needs { AppServer } fails { Error } {
+    Thread { id: call<WithThread>("thread/fork", fork_params(thread_id, options))?.thread.id }
+}
+
+/// Lists stored conversations, a page at a time.
+pub fn thread_list(options: ThreadListOptions = ThreadListOptions {}) -> ThreadListResponse needs { AppServer } fails { Error } {
+    call<ThreadListResponse>("thread/list", list_params(options))?
+}
+
+/// Puts a stored conversation away.
+pub fn thread_archive(thread_id: str) needs { AppServer } fails { Error } { let _ = call_for_thread<ThreadArchiveResponse>("thread/archive", thread_id)? }
+
+/// Brings an archived conversation back.
+pub fn thread_unarchive(thread_id: str) -> Thread needs { AppServer } fails { Error } {
+    Thread { id: call_for_thread<WithThread>("thread/unarchive", thread_id)?.thread.id }
+}
+
+/// Runs a turn from start to end. It fails if the turn does.
+pub fn Thread.run<I: RunInput>(t: Thread, input: I, options: TurnOptions = TurnOptions {}) -> TurnResult needs { AppServer } fails { Error } {
+    let turn = t.turn<I>(input, options)?
+    defer TurnHandle.close(move turn)
+    turn.run()?
+}
+
+/// Starts a turn, or joins the one that runs, without waiting for it to end.
+pub fn Thread.turn<I: RunInput>(t: Thread, input: I, options: TurnOptions = TurnOptions {}) -> TurnHandle needs { AppServer } fails { Error } {
+    let (id, subscription) = AppServer.start_turn(t.id, turn_params(t.id, input.turn_input()?, options))?
+    TurnHandle { thread_id: t.id.clone(), id, subscription }
+}
+
+/// Follows a turn that somebody else started. It sees what happens from now on.
+pub fn Thread.follow(t: Thread, turn_id: str) -> TurnHandle needs { AppServer } {
+    TurnHandle { thread_id: t.id.clone(), id: turn_id.clone(), subscription: AppServer.follow_turn(turn_id) }
+}
+
+/// The conversation as it is stored, with its turns if you ask for them.
+pub fn Thread.read(t: Thread, include_turns: bool = false) -> ThreadReadResponse needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", t.id)
+        w.field_bool("includeTurns", include_turns)
+    }
+    call<ThreadReadResponse>("thread/read", w.finish())?
+}
+
+/// Gives the conversation a name.
+pub fn Thread.set_name(t: Thread, name: str) needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", t.id)
+        w.field_str("name", name)
+    }
+    let _ = call<ThreadSetNameResponse>("thread/name/set", w.finish())?
+}
+
+/// Starts to sum the conversation up, so that it takes less room in the model's context.
+pub fn Thread.compact(t: Thread) needs { AppServer } fails { Error } { let _ = call_for_thread<ThreadCompactStartResponse>("thread/compact/start", t.id)? }
+
+priv fn call_for_thread<T: std.Json>(method: str, thread_id: str) -> T needs { AppServer } fails { Error } {
+    let w = std.json.Writer.new()
+    w.object { mut w => w.field_str("threadId", thread_id) }
+    call<T>(method, w.finish())?
+}
+
+/// Sends any request of the protocol and reads the result as `T`. `params` is the text of a JSON
+/// object. Use it for what this package has no function for, with `std.json.Value` as `T` to get
+/// the whole result.
+pub fn call<T: std.Json>(method: str, params: str) -> T needs { AppServer } fails { Error } {
+    decode_answer<T>(method, AppServer.call(method, .Some(params.clone()))?)?
+}

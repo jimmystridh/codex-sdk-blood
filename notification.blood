@@ -1,0 +1,57 @@
+namespace codex
+
+/// Something that the app server reports on its own.
+@derive(Eq)
+pub struct Notification {
+    /// Its name in the protocol, such as `turn/completed`.
+    pub method: str,
+    pub payload: NotificationPayload,
+}
+
+/// A notification and the ids that say who waits for it.
+priv struct Routed {
+    notification: Notification,
+    turn_id: Option<str>,
+    thread_id: Option<str>,
+    login_id: Option<str>,
+}
+
+priv fn routed(method: str, params: [u8]) -> Routed {
+    let turn = object_at(params, "turn")
+    let payload = payload_of(method, params)
+    if payload is .AccountLoginCompleted(done) && done.error.is_some() {
+        let safe = done.clone()
+        safe.error = .Some(HIDDEN)
+        payload = .AccountLoginCompleted(safe)
+    }
+    Routed {
+        notification: Notification { method: method.clone(), payload },
+        turn_id: if str_in(params, "turnId") is .Some(id) { .Some(id.clone()) } else if turn is .Some(t) { str_in(t, "id") } else { .None },
+        thread_id: str_in(params, "threadId"),
+        login_id: if method == "account/login/completed" { str_in(params, "loginId") } else { .None },
+    }
+}
+
+/// `params` as a value, or an empty object if it is anything else than an object.
+priv fn raw_params(params: [u8]) -> std.json.Value {
+    let empty = std.json.object().finish()
+    let value = std.json.Value.parse_bytes(params) ?? return empty
+    if value.is_object() { value } else { std.json.object().finish() }
+}
+
+/// The text member `key` of the object `text`.
+priv fn str_in(text: [u8], key: str) -> Option<str> {
+    try { std.json.Cursor.new(text).opt_str(key)? } catch { std.json.Bad { .. } => .None }
+}
+
+/// The JSON text of the object member `key` of the object `text`.
+priv fn object_at(text: [u8], key: str) -> Option<Vec<u8>> {
+    try {
+        if std.json.Cursor.new(text).get_field(key)? is .Some(member) && member.kind()? is .Object { .Some(std.slice.to_vec(member.raw()?)) } else { .None }
+    } catch { std.json.Bad { .. } => .None }
+}
+
+/// The text member `key` of the object `value`.
+priv fn text_at(value: std.json.Value, key: str) -> Option<str> {
+    if value.get_view(key) is .Some(member) { member.as_str() } else { .None }
+}

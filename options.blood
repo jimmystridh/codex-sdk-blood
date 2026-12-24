@@ -1,0 +1,249 @@
+namespace codex
+
+/// What happens when Codex wants to do more than its sandbox allows.
+@derive(Copy, Eq, Show)
+pub enum ApprovalMode {
+    /// Codex never asks, so it does without.
+    DenyAll,
+    /// A reviewer model decides.
+    AutoReview,
+}
+
+/// How much of the file system Codex can reach.
+@derive(Copy, Eq, Show)
+pub enum Sandbox {
+    /// It can read files and write none.
+    ReadOnly,
+    /// It can also write in the working directory and in the configured writable roots.
+    WorkspaceWrite,
+    /// It can do anything.
+    FullAccess,
+}
+
+/// How a new thread behaves. `.None` leaves a choice to the Codex configuration.
+pub struct ThreadStartOptions {
+    pub approval_mode: ApprovalMode = .AutoReview,
+    pub base_instructions: Option<str> = .None,
+    /// Settings that go on top of the Codex configuration, as a JSON object.
+    pub config: Option<std.json.Value> = .None,
+    pub cwd: Option<str> = .None,
+    pub developer_instructions: Option<str> = .None,
+    /// Whether to keep the thread in memory only.
+    pub ephemeral: Option<bool> = .None,
+    pub model: Option<str> = .None,
+    pub model_provider: Option<str> = .None,
+    pub personality: Option<Personality> = .None,
+    pub sandbox: Option<Sandbox> = .None,
+    pub service_name: Option<str> = .None,
+    pub service_tier: Option<str> = .None,
+    pub session_start_source: Option<ThreadStartSource> = .None,
+    pub thread_source: Option<ThreadSource> = .None,
+}
+
+/// What to change about a stored thread when it continues. `.None` keeps what it has.
+pub struct ThreadResumeOptions {
+    pub approval_mode: Option<ApprovalMode> = .None,
+    pub base_instructions: Option<str> = .None,
+    pub config: Option<std.json.Value> = .None,
+    pub cwd: Option<str> = .None,
+    pub developer_instructions: Option<str> = .None,
+    /// Whether the app server sends the thread's turns back. It doesn't change what the model
+    /// sees. [[Thread.read]] is the way to get at the history.
+    pub include_turns: Option<bool> = .None,
+    pub model: Option<str> = .None,
+    pub model_provider: Option<str> = .None,
+    pub personality: Option<Personality> = .None,
+    pub sandbox: Option<Sandbox> = .None,
+    pub service_tier: Option<str> = .None,
+}
+
+/// What is different about a thread that continues from a copy of another. `.None` keeps what that
+/// one has.
+pub struct ThreadForkOptions {
+    pub approval_mode: Option<ApprovalMode> = .None,
+    pub base_instructions: Option<str> = .None,
+    pub config: Option<std.json.Value> = .None,
+    pub cwd: Option<str> = .None,
+    pub developer_instructions: Option<str> = .None,
+    pub ephemeral: Option<bool> = .None,
+    /// Whether the app server sends the thread's turns back. It doesn't change what the model
+    /// sees. [[Thread.read]] is the way to get at the history.
+    pub include_turns: Option<bool> = .None,
+    pub model: Option<str> = .None,
+    pub model_provider: Option<str> = .None,
+    pub sandbox: Option<Sandbox> = .None,
+    pub service_tier: Option<str> = .None,
+    pub thread_source: Option<ThreadSource> = .None,
+}
+
+/// Which stored threads to list, and in what order.
+pub struct ThreadListOptions {
+    pub archived: Option<bool> = .None,
+    /// Where to go on, from the `next_cursor` of the previous page.
+    pub cursor: Option<str> = .None,
+    /// Only threads that ran in one of these directories. Empty for all.
+    pub cwd: Vec<str> = [],
+    pub limit: Option<u64> = .None,
+    pub model_providers: Option<Vec<str>> = .None,
+    pub search_term: Option<str> = .None,
+    pub section_id: Option<str> = .None,
+    pub sort_direction: Option<SortDirection> = .None,
+    pub sort_key: Option<ThreadSortKey> = .None,
+    pub source_kinds: Option<Vec<ThreadSourceKind>> = .None,
+    pub use_state_db_only: Option<bool> = .None,
+}
+
+/// How a turn behaves. `.None` keeps what the thread has.
+pub struct TurnOptions {
+    pub approval_mode: Option<ApprovalMode> = .None,
+    pub cwd: Option<str> = .None,
+    pub effort: Option<ReasoningEffort> = .None,
+    pub model: Option<str> = .None,
+    /// A JSON schema that the final response has to follow.
+    pub output_schema: Option<std.json.Value> = .None,
+    pub personality: Option<Personality> = .None,
+    pub sandbox: Option<Sandbox> = .None,
+    /// The service tier of this turn and the ones after it.
+    pub service_tier: Option<str> = .None,
+    /// What made this turn start. It is a label and gives no authority. Ignored if the turn joins
+    /// one that already runs.
+    pub source: Option<str> = .None,
+    pub summary: Option<ReasoningSummary> = .None,
+    /// The service tier of this turn only. Ignored if the turn joins one that already runs.
+    pub turn_service_tier: Option<str> = .None,
+}
+
+priv fn write_approval(mut w: std.json.Writer, mode: Option<ApprovalMode>) {
+    match mode {
+        .Some(.DenyAll) => w.field_str("approvalPolicy", "never"),
+        .Some(.AutoReview) => {
+            w.field_str("approvalPolicy", "on-request")
+            w.field_str("approvalsReviewer", "auto_review")
+        },
+        .None => {},
+    }
+}
+
+/// Threads take a sandbox by name.
+priv fn write_sandbox_mode(mut w: std.json.Writer, sandbox: Option<Sandbox>) {
+    match sandbox {
+        .Some(.ReadOnly) => w.field_str("sandbox", "read-only"),
+        .Some(.WorkspaceWrite) => w.field_str("sandbox", "workspace-write"),
+        .Some(.FullAccess) => w.field_str("sandbox", "danger-full-access"),
+        .None => {},
+    }
+}
+
+/// Turns take a sandbox as a policy.
+priv fn write_sandbox_policy(mut w: std.json.Writer, sandbox: Option<Sandbox>) {
+    match sandbox {
+        .Some(.ReadOnly) => w.field("sandboxPolicy", ReadOnlySandboxPolicy {}),
+        .Some(.WorkspaceWrite) => w.field("sandboxPolicy", WorkspaceWriteSandboxPolicy {}),
+        .Some(.FullAccess) => w.field("sandboxPolicy", DangerFullAccessSandboxPolicy {}),
+        .None => {},
+    }
+}
+
+/// The protocol asks what to leave out, and only a newer CLI understands it.
+priv fn write_include_turns(mut w: std.json.Writer, include: Option<bool>) {
+    if include is .Some(wanted) { w.field_bool("excludeTurns", !wanted) }
+}
+
+priv fn start_params(o: ThreadStartOptions) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        write_approval(mut w, .Some(o.approval_mode))
+        w.field_opt("baseInstructions", o.base_instructions)
+        w.field_opt("config", o.config)
+        w.field_opt("cwd", o.cwd)
+        w.field_opt("developerInstructions", o.developer_instructions)
+        w.field_opt("ephemeral", o.ephemeral)
+        w.field_opt("model", o.model)
+        w.field_opt("modelProvider", o.model_provider)
+        w.field_opt("personality", o.personality)
+        write_sandbox_mode(mut w, o.sandbox)
+        w.field_opt("serviceName", o.service_name)
+        w.field_opt("serviceTier", o.service_tier)
+        w.field_opt("sessionStartSource", o.session_start_source)
+        w.field_opt("threadSource", o.thread_source)
+    }
+    w.finish()
+}
+
+priv fn resume_params(thread_id: str, o: ThreadResumeOptions) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", thread_id)
+        write_approval(mut w, o.approval_mode)
+        w.field_opt("baseInstructions", o.base_instructions)
+        w.field_opt("config", o.config)
+        w.field_opt("cwd", o.cwd)
+        w.field_opt("developerInstructions", o.developer_instructions)
+        write_include_turns(mut w, o.include_turns)
+        w.field_opt("model", o.model)
+        w.field_opt("modelProvider", o.model_provider)
+        w.field_opt("personality", o.personality)
+        write_sandbox_mode(mut w, o.sandbox)
+        w.field_opt("serviceTier", o.service_tier)
+    }
+    w.finish()
+}
+
+priv fn fork_params(thread_id: str, o: ThreadForkOptions) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", thread_id)
+        write_approval(mut w, o.approval_mode)
+        w.field_opt("baseInstructions", o.base_instructions)
+        w.field_opt("config", o.config)
+        w.field_opt("cwd", o.cwd)
+        w.field_opt("developerInstructions", o.developer_instructions)
+        w.field_opt("ephemeral", o.ephemeral)
+        write_include_turns(mut w, o.include_turns)
+        w.field_opt("model", o.model)
+        w.field_opt("modelProvider", o.model_provider)
+        write_sandbox_mode(mut w, o.sandbox)
+        w.field_opt("serviceTier", o.service_tier)
+        w.field_opt("threadSource", o.thread_source)
+    }
+    w.finish()
+}
+
+priv fn list_params(o: ThreadListOptions) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_opt("archived", o.archived)
+        w.field_opt("cursor", o.cursor)
+        if !o.cwd.is_empty() { w.field("cwd", o.cwd) }
+        w.field_opt("limit", o.limit)
+        w.field_opt("modelProviders", o.model_providers)
+        w.field_opt("searchTerm", o.search_term)
+        w.field_opt("sectionId", o.section_id)
+        w.field_opt("sortDirection", o.sort_direction)
+        w.field_opt("sortKey", o.sort_key)
+        w.field_opt("sourceKinds", o.source_kinds)
+        w.field_opt("useStateDbOnly", o.use_state_db_only)
+    }
+    w.finish()
+}
+
+priv fn turn_params(thread_id: str, input: TurnInput, o: TurnOptions) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("threadId", thread_id)
+        w.field("input", on_the_wire(input.items))
+        if input.tool_output is .Some(message) { write_tool_output(mut w, message) }
+        write_approval(mut w, o.approval_mode)
+        w.field_opt("cwd", o.cwd)
+        w.field_opt("effort", o.effort)
+        w.field_opt("model", o.model)
+        w.field_opt("outputSchema", o.output_schema)
+        w.field_opt("personality", o.personality)
+        write_sandbox_policy(mut w, o.sandbox)
+        w.field_opt("serviceTier", o.service_tier)
+        w.field_opt("turnTrigger", o.source)
+        w.field_opt("summary", o.summary)
+        w.field_opt("serviceTierForTurn", o.turn_service_tier)
+    }
+    w.finish()
+}

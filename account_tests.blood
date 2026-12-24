@@ -1,0 +1,126 @@
+namespace codex
+
+priv fn login_done(login_id: str, success: bool) -> str {
+    "{\"method\":\"account/login/completed\",\"params\":{\"loginId\":\"$login_id\",\"success\":$success,\"error\":null}}"
+}
+
+test "api key login authenticates follow up model requests" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("api key auth"))
+        login_api_key("sk-sdk-login-test")?
+        assert ask("prove api key auth")?.final_response == .Some("api key auth")
+        assert FakeServer.heard_of("account/login/start")?.map { p => p.encode() } == [r#"{"type":"apiKey","apiKey":"sk-sdk-login-test"}"#]
+    }
+}
+
+test "chatgpt token login authenticates follow up model requests" {
+    let params = r#"{"type":"chatgptAuthTokens","accessToken":"head.claims.sig","chatgptAccountId":"workspace-sdk-chatgpt","chatgptPlanType":"pro"}"#
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.model_will_say(says("chatgpt token auth"))
+        assert call<LoginAccountResponse>("account/login/start", params)? is .ChatgptAuthTokens(_)
+        assert ask("prove chatgpt token auth")?.final_response == .Some("chatgpt token auth")
+        assert FakeServer.heard_of("account/login/start")?.map { p => p.encode() } == [params]
+    }
+}
+
+test "a browser login waits for its own completion" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let login = login_chatgpt()?
+        assert login.auth_url == "https://auth.example.test/?state=secret-state"
+        FakeServer.emit(login_done("somebody-else", false))
+        FakeServer.emit(login_done(login.login_id, true))
+        let done = login.wait()?
+        assert done.success && done.login_id == .Some("login-1")
+        assert FakeServer.heard_of("account/login/start")?.map { p => p.encode() } == [r#"{"type":"chatgpt"}"#]
+    }
+}
+
+test "a login can finish before anybody waits for it" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        FakeServer.will_answer("account/login/start", [login_done("login-9", true), r#"{"id":<id>,"result":{"type":"chatgptDeviceCode","loginId":"login-9","verificationUrl":"https://v","userCode":"C"}}"#])
+        let login = login_chatgpt_device_code()?
+        let _ = models()?
+        assert login.wait()?.success
+    }
+}
+
+test "a device code login can be cancelled" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let login = login_chatgpt_device_code()?
+        assert login.user_code == "SECRET-CODE"
+        assert login.cancel()?.status == .Canceled
+        assert FakeServer.heard_of("account/login/cancel")?.map { p => p.encode() } == [r#"{"loginId":"login-2"}"#]
+    }
+}
+
+test "login handles don't show their secrets" {
+    let browser = ChatgptLoginHandle { login_id: "login-1", auth_url: "https://auth.example.test/?state=secret-state" }
+    let device = DeviceCodeLoginHandle { login_id: "login-2", verification_url: "https://auth.example.test/device", user_code: "SECRET-CODE" }
+    assert "$browser" == "ChatgptLoginHandle { login_id: login-1, auth_url: [hidden] }"
+    assert "$device" == "DeviceCodeLoginHandle { login_id: login-2, verification_url: [hidden], user_code: [hidden] }"
+}
+
+/// Every text that a failed login leaves behind.
+priv fn traces_of(answer: str, key: str) -> str needs { FakeServer, AppServer } {
+    let shown: Vec<str> = []
+    for _ in 0..3 { FakeServer.will_answer("account/login/start", [answer.clone()]) }
+    if (try login_api_key(key)).err() is .Some(e) { shown.push("$e ${e.message()}") }
+    if (try login_chatgpt()).err() is .Some(e) { shown.push("$e ${e.message()}") }
+    if (try login_chatgpt_device_code()).err() is .Some(e) { shown.push("$e ${e.message()}") }
+    std.text.join(shown, "\n")
+}
+
+test "a failed login doesn't repeat what the app server said" {
+    let answers = [
+        r#"{"id":<id>,"result":{"type":"chatgpt","loginId":5,"authUrl":"SECRET"}}"#,
+        r#"{"id":<id>,"result":{"type":"newKind","token":"SECRET"}}"#,
+        r#"{"id":<id>,"result":["SECRET"]}"#,
+        r#"{"id":<id>,"result":{"type":"SECRET"}}"#,
+        r#"{"id":<id>,"result":{"token":"SECRET" oops}"#,
+        r#"{"id":<id>,"error":{"code":-32600,"message":"bad key sk-SECRET","data":["sk-SECRET"]}}"#,
+        r#"{"id":<id>,"error":{"code":-32600,"message":"open https://example.test/?state=SECRET or enter SECRET-CODE"}}"#,
+    ]
+    for answer in answers {
+        provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+            let shown = traces_of(answer, "sk-SECRET")
+            assert shown.lines().len() == 3
+            assert !shown.contains("SECRET")
+        }
+    }
+}
+
+test "login RPC errors keep the code and retry classification without server text or data" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let refusal = r#"{"id":<id>,"error":{"code":-32000,"message":"SECRET","data":{"reason":"server_overloaded","details":["SECRET"]}}}"#
+        let device = login_chatgpt_device_code()?
+        FakeServer.will_answer("account/login/start", [refusal.clone()])
+        FakeServer.will_answer("account/login/cancel", [refusal.clone()])
+        let start = (try call<std.json.Value>("account/login/start", "{}")).err()
+        let cancel = (try device.cancel()).err()
+        for failure in [start, cancel] {
+            assert failure is .Some(.Rpc { error }) && error.code == -32000 && error.kind == .ServerBusy && error.data.is_none() && !error.message.contains("SECRET")
+        }
+        FakeServer.will_answer("model/list", [refusal.clone()])
+        assert (try models()).err() is .Some(.Rpc { error }) && error.message == "SECRET" && error.data.is_some()
+    }
+}
+
+test "login completion drops server supplied error text" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let login = login_chatgpt()?
+        FakeServer.emit(r#"{"method":"account/login/completed","params":{"loginId":"login-1","success":false,"error":"https://example.test/?state=SECRET"}}"#)
+        let done = login.wait()?
+        assert !done.success && done.login_id == .Some(login.login_id) && done.error == .Some("[hidden]")
+    }
+}
+
+test "account and logout" {
+    provide { std.sys.Host, Approvals.Accept, FakeWire, ServerOverWire(Launch {}) } {
+        let who = account(true)?
+        assert who.account.is_none() && who.requires_openai_auth
+        logout()?
+        let heard = FakeServer.heard()
+        assert heard[2] == Heard { method: "account/read", id: "\"2\"", body: r#"{"refreshToken":true}"# }
+        assert heard[3] == Heard { method: "account/logout", id: "\"3\"", body: "null" }
+    }
+}

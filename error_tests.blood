@@ -1,0 +1,84 @@
+namespace codex
+
+priv fn kind_of(code: i64, message: str = "", data: str = "null") -> RpcErrorKind fails { std.json.Bad } {
+    RpcError.new(code, message, if data == "null" { .None } else { .Some(std.json.decode<std.json.Value>(data)?) }).kind
+}
+
+test "JSON-RPC codes map to kinds" {
+    assert kind_of(-32700)? == .Parse
+    assert kind_of(-32600)? == .InvalidRequest
+    assert kind_of(-32601)? == .MethodNotFound
+    assert kind_of(-32602)? == .InvalidParams
+    assert kind_of(-32603)? == .Internal
+    assert kind_of(-32050, "odd")? == .Server
+    assert kind_of(7)? == .Other
+}
+
+test "overload is recognised in the data and by its code" {
+    for data in [r#""server_overloaded""#, r#"{"codexErrorInfo":"serverOverloaded"}"#, r#"{"a":[{"b":"SERVER_OVERLOADED"}]}"#] { assert kind_of(-32000, "busy", data)? == .ServerBusy }
+    assert kind_of(-32001, "Server overloaded; retry later.")? == .ServerBusy
+    assert kind_of(-32000, "Retry limit reached", r#""server_overloaded""#)? == .RetryLimitExceeded
+    assert kind_of(-32000, "Too many failed attempts")? == .RetryLimitExceeded
+    assert kind_of(-32000, "busy", r#"{"other":"thing"}"#)? == .Server
+}
+
+test "only overload is worth a retry" {
+    assert Error.Rpc { error: RpcError.new(-32001, "Server overloaded; retry later.") }.is_retryable()
+    assert Error.Rpc { error: RpcError.new(-32600, "no", .Some(.Str { value: "server_overloaded" })) }.is_retryable()
+    assert !Error.Rpc { error: RpcError.new(-32600, "no") }.is_retryable()
+    assert !Error.TransportClosed { message: "gone" }.is_retryable()
+}
+
+test "errors read well" {
+    assert "${Error.Rpc { error: RpcError.new(-32601, "no such method") }}" == "JSON-RPC error -32601: no such method"
+    assert "${Error.TurnFailed { message: "boom" }}" == "boom"
+}
+
+/// Counts what `retry_on_overload` does with a call that fails with `errors` one after the other.
+priv fn tries(options: RetryOptions, move errors: Vec<Error>) -> (u64, Result<u64, Error>) needs { std.sys.Clock, std.sys.Random } {
+    errors.reverse()
+    let left = std.sync.Mutex.new(errors)
+    let count: std.sync.Atomic<u64> = std.sync.Atomic.new(0)
+    let outcome = try { retry_on_overload(options) {
+        let _ = count.fetch_add(1, .Relaxed)
+        try next_outcome(left)
+    }? }
+    let _ = std.sync.Mutex.into_inner(move left)
+    (count.load(.Relaxed), outcome)
+}
+
+priv fn next_outcome(left: std.sync.Mutex<Vec<Error>>) -> u64 fails { Error } {
+    let next = left.with(|mut errors: Vec<Error>| -> Option<Error> { (try errors.pop()).ok() })
+    if next is .Some(e) { fail e.clone() }
+    42
+}
+
+priv fn busy() -> Error { .Rpc { error: RpcError.new(-32001, "Server overloaded; retry later.") } }
+
+test "retry waits longer each time and gives the result" {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
+        let (count, outcome) = tries(RetryOptions { max_attempts: 5, max_delay: std.time.millis(600), jitter_ratio: 0.0 }, [busy(), busy(), busy()])
+        assert outcome == .Ok(42)
+        assert count == 4
+        assert std.sys.Clock.TestControl.reading() == (250 + 500 + 600) * 1_000_000
+    }
+}
+
+test "retry gives up after the last attempt and on other errors" {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
+        let (count, outcome) = tries(RetryOptions {}, [busy(), busy(), busy(), busy()])
+        assert outcome == .Err(busy()) && count == 3
+        let (once, other) = tries(RetryOptions {}, [.TransportClosed { message: "gone" }])
+        assert other == .Err(.TransportClosed { message: "gone" }) && once == 1
+        let (never, refused) = tries(RetryOptions { max_attempts: 0 }, [])
+        assert refused is .Err(.InvalidInput { .. }) && never == 0
+    }
+}
+
+test "jitter stays within its share" (seed: u64) {
+    provide { std.sys.Random.Live } {
+        for _ in 0..20 { assert jittered(1_000, 0.2) >= 800 && jittered(1_000, 0.2) <= 1_200 }
+        assert jittered(1_000, 0.0) == 1_000
+        assert jittered(0, 0.2) == 0
+    }
+}

@@ -1,0 +1,1081 @@
+{
+ "test_app_server_approvals.py::test_async_thread_run_approval_mode_persists_until_explicit_override": {
+  "status": "adapted",
+  "blood": [
+   "async thread run approval mode persists until explicit override"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_approvals.py::test_thread_fork_can_override_approval_mode": {
+  "status": "adapted",
+  "blood": [
+   "thread fork can override approval mode"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_approvals.py::test_thread_fork_inherits_deny_all_approval_mode": {
+  "status": "adapted",
+  "blood": [
+   "thread fork inherits deny all approval mode"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_approvals.py::test_thread_resume_inherits_deny_all_approval_mode": {
+  "status": "adapted",
+  "blood": [
+   "thread resume inherits deny all approval mode"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_approvals.py::test_thread_run_approval_mode_persists_until_explicit_override": {
+  "status": "adapted",
+  "blood": [
+   "thread run approval mode persists until explicit override"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_approvals.py::test_turn_approval_mode_persists_until_next_turn": {
+  "status": "adapted",
+  "blood": [
+   "turn approval mode persists until next turn"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_goal_operations.py::test_private_goal_operation_coalesces_runtime_continuations": {
+  "status": "none",
+  "note": "Private Python internals. `_goal.py` has no public entry point at this version."
+ },
+ "test_app_server_inputs.py::test_async_external_message_allows_both_handles_to_consume": {
+  "status": "adapted",
+  "blood": [
+   "async external message allows both handles to consume"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_inputs.py::test_async_external_message_reaches_model_with_tool_authority": {
+  "status": "adapted",
+  "blood": [
+   "async external message reaches model with tool authority"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_inputs.py::test_data_url_image_input_reaches_responses_api": {
+  "status": "adapted",
+  "blood": [
+   "data url image input reaches responses api"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_inputs.py::test_external_message_joins_active_turn_with_tool_authority": {
+  "status": "adapted",
+  "blood": [
+   "external message joins active turn with tool authority"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_inputs.py::test_external_message_preserves_tool_authority_through_resume": {
+  "status": "adapted",
+  "blood": [
+   "external message preserves tool authority through resume"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_inputs.py::test_external_message_uses_core_tool_output_truncation": {
+  "status": "none",
+  "note": "It tests how the app server shortens tool output for the model. The SDK takes no part."
+ },
+ "test_app_server_inputs.py::test_local_image_input_reaches_responses_api": {
+  "status": "adapted",
+  "blood": [
+   "local image input reaches responses api"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model. Turning the file into a data URL is the app server's part."
+ },
+ "test_app_server_inputs.py::test_skill_input_injects_loaded_skill_body": {
+  "status": "adapted",
+  "blood": [
+   "skill input injects loaded skill body"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model. That the skill's text reaches the model is the app server's part."
+ },
+ "test_app_server_lifecycle.py::test_archive_unarchive_round_trip_uses_materialized_rollout": {
+  "status": "adapted",
+  "blood": [
+   "archive unarchive round trip uses materialized rollout"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_async_lifecycle_methods_round_trip": {
+  "status": "adapted",
+  "blood": [
+   "async lifecycle methods round trip"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_compact_rpc_hits_mock_responses": {
+  "status": "adapted",
+  "blood": [
+   "compact rpc hits mock responses"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model. That a second model request follows is the app server's part."
+ },
+ "test_app_server_lifecycle.py::test_models_rpc": {
+  "status": "adapted",
+  "blood": [
+   "models rpc"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_read_include_turns_returns_persisted_history": {
+  "status": "adapted",
+  "blood": [
+   "read include turns returns persisted history"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_sync_and_async_initialization_round_trip_metadata": {
+  "status": "adapted",
+  "blood": [
+   "sync and async initialization round trip metadata"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_thread_fork_returns_distinct_thread": {
+  "status": "adapted",
+  "blood": [
+   "thread fork returns distinct thread"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_thread_list_filters_archived_threads": {
+  "status": "adapted",
+  "blood": [
+   "thread list filters archived threads"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_lifecycle.py::test_thread_set_name_and_read": {
+  "status": "adapted",
+  "blood": [
+   "thread set name and read"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_login.py::test_api_key_login_authenticates_follow_up_model_requests": {
+  "status": "adapted",
+  "blood": [
+   "api key login authenticates follow up model requests"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model. That the login authorizes model requests is the app server's part."
+ },
+ "test_app_server_login.py::test_chatgpt_token_login_authenticates_follow_up_model_requests": {
+  "status": "adapted",
+  "blood": [
+   "chatgpt token login authenticates follow up model requests"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model. That the login authorizes model requests is the app server's part."
+ },
+ "test_app_server_run.py::test_async_thread_run_uses_mock_responses": {
+  "status": "adapted",
+  "blood": [
+   "async thread run uses mock responses"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_async_turn_result_does_not_promote_commentary_only_to_final": {
+  "status": "adapted",
+  "blood": [
+   "async turn result does not promote commentary only to final"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_async_turn_result_uses_last_unknown_phase_message": {
+  "status": "adapted",
+  "blood": [
+   "async turn result uses last unknown phase message"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_checkout_supports_new_options_and_history_selection": {
+  "status": "adapted",
+  "blood": [
+   "checkout supports new options and history selection"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_final_answer_phase_survives_real_app_server_mapping": {
+  "status": "adapted",
+  "blood": [
+   "final answer phase survives real app server mapping"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_run_params_and_usage_cross_app_server_boundary": {
+  "status": "adapted",
+  "blood": [
+   "run params and usage cross app server boundary"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_sync_thread_run_uses_mock_responses": {
+  "status": "adapted",
+  "blood": [
+   "sync thread run uses mock responses"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_sync_turn_result_does_not_promote_commentary_only_to_final": {
+  "status": "adapted",
+  "blood": [
+   "sync turn result does not promote commentary only to final"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_sync_turn_result_preserves_empty_last_message": {
+  "status": "adapted",
+  "blood": [
+   "sync turn result preserves empty last message"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_sync_turn_result_uses_last_unknown_phase_message": {
+  "status": "adapted",
+  "blood": [
+   "sync turn result uses last unknown phase message"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_run.py::test_thread_run_raises_when_real_app_server_reports_failed_turn": {
+  "status": "adapted",
+  "blood": [
+   "thread run raises when real app server reports failed turn"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_async_stream_routes_text_deltas_and_completion": {
+  "status": "adapted",
+  "blood": [
+   "async stream routes text deltas and completion"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_interleaved_async_turn_streams_route_by_turn_id": {
+  "status": "adapted",
+  "blood": [
+   "interleaved async turn streams route by turn id"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_interleaved_sync_turn_streams_route_by_turn_id": {
+  "status": "adapted",
+  "blood": [
+   "interleaved sync turn streams route by turn id"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_low_level_async_stream_text_allows_parallel_model_list": {
+  "status": "adapted",
+  "blood": [
+   "low level async stream text allows parallel model list"
+  ],
+  "note": "The port has one client for sync and async. The test runs the same calls from forked tasks. The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_low_level_sync_stream_text_uses_real_turn_routing": {
+  "status": "adapted",
+  "blood": [
+   "low level sync stream text uses real turn routing"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_sync_stream_routes_text_deltas_and_completion": {
+  "status": "adapted",
+  "blood": [
+   "sync stream routes text deltas and completion"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_streaming.py::test_turn_run_returns_completed_turn": {
+  "status": "adapted",
+  "blood": [
+   "turn run returns completed turn"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_turn_controls.py::test_turn_interrupt_stops_active_turn_and_follow_up_runs": {
+  "status": "adapted",
+  "blood": [
+   "turn interrupt stops active turn and follow up runs"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_app_server_turn_controls.py::test_turn_steer_adds_follow_up_input": {
+  "status": "adapted",
+  "blood": [
+   "turn steer adds follow up input"
+  ],
+  "note": "The fake app server stands in for the real one with a mock model behind it. The test checks what the SDK sends and makes of the answers, not what the app server sends to the model."
+ },
+ "test_artifact_workflow_and_binaries.py::test_broken_runtime_package_does_not_fall_back": {
+  "status": "adapted",
+  "blood": [
+   "broken runtime package does not fall back"
+  ],
+  "note": "A `CODEX_BINARY` that isn't there is an error, even with `codex` on the `PATH`."
+ },
+ "test_artifact_workflow_and_binaries.py::test_built_sdk_uses_explicit_release_versions": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_default_runtime_is_resolved_from_installed_runtime_package": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_examples_readme_points_to_runtime_version_source_of_truth": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_explicit_codex_bin_override_takes_priority": {
+  "status": "ported",
+  "blood": [
+   "explicit codex bin override takes priority"
+  ]
+ },
+ "test_artifact_workflow_and_binaries.py::test_generate_types_wires_all_generation_steps": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generate_v2_all_uses_titles_for_generated_names": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generated_audio_inputs_preserve_inline_and_file_shapes": {
+  "status": "adapted",
+  "blood": [
+   "generated audio inputs preserve inline and file shapes"
+  ],
+  "note": "The content items of the Responses API are on the raw side of the line."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generated_chatgpt_account_email_is_required_nullable": {
+  "status": "none",
+  "note": "On purpose: what may be null may also be missing in the port."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generated_image_generation_thread_item_alias_remains_available": {
+  "status": "adapted",
+  "blood": [
+   "generated image generation thread item alias remains available"
+  ],
+  "note": "The variant is called `ImageGenerationResult`. There is no older name to keep."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generated_inline_image_class_names_remain_stable": {
+  "status": "none",
+  "note": "It keeps names of Python classes stable."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generated_resource_read_target_requires_explicit_account": {
+  "status": "none",
+  "note": "The model is on the raw side of the line: the port passes it through as JSON."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generation_has_single_maintenance_entrypoint_script": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_generation_resolves_configured_schema_and_explicit_override": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_missing_runtime_package_requires_explicit_codex_bin": {
+  "status": "adapted",
+  "blood": [
+   "missing runtime package requires explicit codex bin"
+  ],
+  "note": "The port has no runtime package. It looks for `CODEX_BINARY` and for `codex` on the `PATH`."
+ },
+ "test_artifact_workflow_and_binaries.py::test_normalize_codex_version_accepts_release_tags_and_pep440_versions": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_python_codegen_schema_annotation_adds_stable_variant_titles": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_release_metadata_retries_without_invalid_auth": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_release_version_cli_rejects_unsupported_runtime_releases": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_release_version_cli_writes_python_runtime_outputs": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_release_version_conversions_map_python_versions_to_codex_tags": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_root_fmt_recipes_use_shared_formatter_driver": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_root_format_driver_covers_all_formatter_groups": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_root_format_driver_discards_successful_command_output": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_root_format_driver_is_silent_when_all_formatters_succeed": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_root_format_driver_reports_only_failed_formatters": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_distribution_name_is_consistent": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_package_is_wheel_only_and_builds_platform_specific_wheels": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_package_layout_is_included_by_wheel_config": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_package_template_has_no_checked_in_binaries": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_path_dir_is_prepended_without_duplicates": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_path_dir_preserves_windows_path_key": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_setup_downloads_codex_package_archives": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_runtime_setup_reads_independent_runtime_pin_and_release_tags": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_schema_normalization_flattens_string_literal_oneofs": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_schema_normalization_makes_chatgpt_account_email_nullable": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_schema_normalization_preserves_nonliteral_unions": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_sdk_beta_can_pin_an_independent_runtime": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_sdk_beta_can_use_a_supported_runtime": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_sdk_release_matches_runtime": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_sdk_release_matches_stable_runtime": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_sdk_release_rejects_unsupported_runtime_even_for_beta": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_sdk_runtime_override_is_checked_after_stamping": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_source_sdk_package_declares_stable_documentation": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_directory_matches_archive": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_directory_rejects_non_regular_entries": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_directory_rejects_overlapping_staging": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_release_can_pin_wheel_platform_tag": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_release_copies_package_layout_and_sets_version": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_release_rejects_incomplete_package_layout": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_release_replaces_existing_staging_dir": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_runtime_stages_package_without_type_generation": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_sdk_rejects_empty_runtime_version": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_sdk_release_packages_reviewed_artifacts": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_sdk_release_rejects_missing_or_duplicate_runtime_pin": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_artifact_workflow_and_binaries.py::test_stage_sdk_release_replaces_existing_staging_dir": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_async_client_behavior.py::test_async_client_allows_concurrent_transport_calls": {
+  "status": "ported",
+  "blood": [
+   "async client allows concurrent transport calls"
+  ],
+  "note": "Two requests are in flight at once and are answered in reverse order."
+ },
+ "test_async_client_behavior.py::test_async_client_turn_notification_methods_delegate_to_sync_client": {
+  "status": "none",
+  "note": "The port has one client, so nothing delegates."
+ },
+ "test_client_rpc_methods.py::test_approval_review_paths_preserve_existing_wrappers": {
+  "status": "adapted",
+  "blood": [
+   "approval review paths preserve existing wrappers"
+  ],
+  "note": "A path is a `str` in the port, so there is no wrapper to keep."
+ },
+ "test_client_rpc_methods.py::test_client_reader_routes_interleaved_turn_notifications_by_turn_id": {
+  "status": "ported",
+  "blood": [
+   "client reader routes interleaved turn notifications by turn id"
+  ]
+ },
+ "test_client_rpc_methods.py::test_decoded_notifications_match_the_declared_payload_type": {
+  "status": "adapted",
+  "blood": [
+   "decoded notifications match the declared payload type"
+  ],
+  "note": "`thread/queue/changed` and `warning` are on the raw side of the line, so the test expects them raw."
+ },
+ "test_client_rpc_methods.py::test_generated_notification_turn_id_handles_known_payload_shapes": {
+  "status": "ported",
+  "blood": [
+   "generated notification turn id handles known payload shapes"
+  ]
+ },
+ "test_client_rpc_methods.py::test_generated_params_models_are_snake_case_and_dump_by_alias": {
+  "status": "ported",
+  "blood": [
+   "generated params models are snake case and dump by alias"
+  ]
+ },
+ "test_client_rpc_methods.py::test_generated_v2_bundle_has_single_shared_plan_type_definition": {
+  "status": "none",
+  "note": "The compiler refuses this, so there's nothing to test at run time."
+ },
+ "test_client_rpc_methods.py::test_goal_notification_router_routes_by_thread_id": {
+  "status": "none",
+  "note": "Private Python internals. It belongs to `_goal.py`."
+ },
+ "test_client_rpc_methods.py::test_inline_review_delivery_round_trips_as_an_enum": {
+  "status": "none",
+  "note": "The model is on the raw side of the line: the port passes it through as JSON."
+ },
+ "test_client_rpc_methods.py::test_invalid_notification_payload_falls_back_to_unknown": {
+  "status": "ported",
+  "blood": [
+   "invalid notification payload falls back to unknown"
+  ]
+ },
+ "test_client_rpc_methods.py::test_model_list_preserves_daybreak_availability_from_older_and_newer_hosts": {
+  "status": "ported",
+  "blood": [
+   "model list preserves daybreak availability from older and newer hosts"
+  ]
+ },
+ "test_client_rpc_methods.py::test_model_provider_responses_preserve_wire_fields_for_each_auth_mode": {
+  "status": "adapted",
+  "blood": [
+   "model provider responses preserve wire fields for each auth mode"
+  ],
+  "note": "The model is on the raw side of the line: the port passes it through as JSON. The test sends the same data through `call`."
+ },
+ "test_client_rpc_methods.py::test_new_options_accept_supported_runtime_metadata": {
+  "status": "ported",
+  "blood": [
+   "new options accept supported runtime metadata"
+  ]
+ },
+ "test_client_rpc_methods.py::test_new_options_reject_unsupported_runtime_before_sending": {
+  "status": "adapted",
+  "blood": [
+   "new options reject unsupported runtime before sending"
+  ],
+  "note": "The empty version can't occur: a connection doesn't open without one. The test of versions covers it."
+ },
+ "test_client_rpc_methods.py::test_new_options_require_fresh_initialize_metadata_after_close": {
+  "status": "none",
+  "note": "A connection ends with its `provide` block. No call can come after that."
+ },
+ "test_client_rpc_methods.py::test_notifications_are_typed_with_canonical_v2_methods": {
+  "status": "ported",
+  "blood": [
+   "notifications are typed with canonical v2 methods"
+  ]
+ },
+ "test_client_rpc_methods.py::test_ordinary_requests_keep_working_on_old_or_unknown_runtime": {
+  "status": "adapted",
+  "blood": [
+   "ordinary requests keep working on old or unknown runtime"
+  ],
+  "note": "A connection doesn't open without metadata, so the unknown runtime has a version that isn't one."
+ },
+ "test_client_rpc_methods.py::test_plan_type_accepts_business_prolite_from_newer_runtime": {
+  "status": "adapted",
+  "blood": [
+   "plan type accepts business prolite from newer runtime"
+  ],
+  "note": "The account is typed. The two account notifications are on the raw side of the line, so the test reads the plan from their JSON."
+ },
+ "test_client_rpc_methods.py::test_provider_patch_preserves_explicit_null_and_omitted_fields": {
+  "status": "adapted",
+  "blood": [
+   "provider patch preserves explicit null and omitted fields"
+  ],
+  "note": "The model is on the raw side of the line: the port passes it through as JSON. The test sends the same data through `call`."
+ },
+ "test_client_rpc_methods.py::test_provider_patch_rejects_mismatched_id_or_fields": {
+  "status": "none",
+  "note": "The model is on the raw side of the line: the port passes it through as JSON. Nothing validates it."
+ },
+ "test_client_rpc_methods.py::test_reasoning_effort_preserves_enum_constants_and_accepts_future_values": {
+  "status": "ported",
+  "blood": [
+   "reasoning effort preserves enum constants and accepts future values"
+  ]
+ },
+ "test_client_rpc_methods.py::test_thread_resume_response_accepts_auto_review_reviewer": {
+  "status": "adapted",
+  "blood": [
+   "thread resume response accepts auto review reviewer"
+  ],
+  "note": "`thread_resume` takes only the thread's id from the response. The test decodes the reviewer and the sandbox by themselves."
+ },
+ "test_client_rpc_methods.py::test_thread_source_preserves_enum_constants_and_accepts_future_values": {
+  "status": "ported",
+  "blood": [
+   "thread source preserves enum constants and accepts future values"
+  ]
+ },
+ "test_client_rpc_methods.py::test_turn_notification_router_clears_unregistered_turn_when_completed": {
+  "status": "ported",
+  "blood": [
+   "turn notification router clears unregistered turn when completed"
+  ]
+ },
+ "test_client_rpc_methods.py::test_turn_notification_router_demuxes_registered_turns": {
+  "status": "ported",
+  "blood": [
+   "turn notification router demuxes registered turns"
+  ]
+ },
+ "test_client_rpc_methods.py::test_turn_notification_router_routes_unknown_turn_notifications": {
+  "status": "ported",
+  "blood": [
+   "turn notification router routes unknown turn notifications"
+  ]
+ },
+ "test_client_rpc_methods.py::test_turn_notification_router_starts_at_explicit_registration": {
+  "status": "ported",
+  "blood": [
+   "turn notification router starts at explicit registration"
+  ]
+ },
+ "test_client_rpc_methods.py::test_unknown_notifications_fall_back_to_unknown_payloads": {
+  "status": "ported",
+  "blood": [
+   "unknown notifications fall back to unknown payloads"
+  ]
+ },
+ "test_client_rpc_methods.py::test_unversioned_checkout_probes_and_caches_its_own_schema": {
+  "status": "ported",
+  "blood": [
+   "unversioned checkout probes and caches its own schema",
+   "a checkout that can't write its schema is not trusted"
+  ],
+  "note": "The schema comes from a real child process instead of a patched function."
+ },
+ "test_client_rpc_methods.py::test_unversioned_custom_launch_requires_verifiable_capabilities": {
+  "status": "ported",
+  "blood": [
+   "unversioned custom launch requires verifiable capabilities"
+  ]
+ },
+ "test_contract_generation.py::test_answer_display_is_read_in_thread_history_and_notifications": {
+  "status": "adapted",
+  "blood": [
+   "answer display is read in thread history and notifications"
+  ],
+  "note": "A display that can't be read counts as moderated, as in Python. The port also keeps its JSON, which Python drops."
+ },
+ "test_contract_generation.py::test_compact_feature_rows_preserve_stage_and_wire_shape": {
+  "status": "none",
+  "note": "The model is on the raw side of the line: the port passes it through as JSON."
+ },
+ "test_contract_generation.py::test_generated_files_are_up_to_date": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` compares `models.blood` with what `generate_models.py` makes of the source."
+ },
+ "test_contract_generation.py::test_model_provider_errors_round_trip_wire_names": {
+  "status": "none",
+  "note": "The model is on the raw side of the line: the port passes it through as JSON."
+ },
+ "test_contract_generation.py::test_schema_generation_failure_does_not_update_python": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_contract_generation.py::test_schema_refresh_only_updates_python_for_repository_schemas": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_mcp_conformance_fixtures.py::test_mcp_conformance_fixture_self_tests": {
+  "status": "none",
+  "note": "It runs the tests of another part of the repository."
+ },
+ "test_public_api_runtime_behavior.py::test_approval_modes_serialize_to_expected_start_params": {
+  "status": "ported",
+  "blood": [
+   "approval modes serialize to expected start params"
+  ]
+ },
+ "test_public_api_runtime_behavior.py::test_async_codex_init_failure_closes_client": {
+  "status": "ported",
+  "blood": [
+   "codex init failure closes client"
+  ],
+  "note": "The port has one client for sync and async."
+ },
+ "test_public_api_runtime_behavior.py::test_async_codex_initializes_only_once_under_concurrency": {
+  "status": "adapted",
+  "blood": [
+   "async codex initializes only once under concurrency"
+  ],
+  "note": "The connection opens before its block runs, so two calls can't race to open it. The test counts what the app server hears."
+ },
+ "test_public_api_runtime_behavior.py::test_codex_init_failure_closes_client": {
+  "status": "ported",
+  "blood": [
+   "codex init failure closes client"
+  ],
+  "note": "The test looks whether the child process is gone."
+ },
+ "test_public_api_runtime_behavior.py::test_external_messages_cannot_be_mixed_with_user_input_or_sent_as_user_steering": {
+  "status": "adapted",
+  "blood": [
+   "external messages cannot be mixed with user input or sent as user steering"
+  ],
+  "note": "The compiler refuses the mixed list and the steering. The test covers the empty tool name."
+ },
+ "test_public_api_runtime_behavior.py::test_include_turns_preserves_omission_and_inverts_explicit_values": {
+  "status": "ported",
+  "blood": [
+   "include turns preserves omission and inverts explicit values",
+   "thread fork returns distinct thread",
+   "thread resume response accepts auto review reviewer"
+  ],
+  "note": "The first test covers the parameters, the others the thread's id from the response."
+ },
+ "test_public_api_runtime_behavior.py::test_raw_sandbox_strings_are_rejected": {
+  "status": "none",
+  "note": "The compiler refuses this, so there's nothing to test at run time."
+ },
+ "test_public_api_runtime_behavior.py::test_retry_examples_compare_status_with_enum": {
+  "status": "none",
+  "note": "It reads the source of Python's examples."
+ },
+ "test_public_api_runtime_behavior.py::test_sandbox_presets_serialize_for_threads_and_turns": {
+  "status": "ported",
+  "blood": [
+   "sandbox presets serialize for threads and turns"
+  ]
+ },
+ "test_public_api_runtime_behavior.py::test_turn_inputs_and_options_reach_the_client": {
+  "status": "ported",
+  "blood": [
+   "turn inputs and options reach the client"
+  ],
+  "note": "`run` is `turn` plus the wait, so the test uses `run`."
+ },
+ "test_public_api_runtime_behavior.py::test_unknown_approval_mode_is_rejected": {
+  "status": "none",
+  "note": "The compiler refuses this, so there's nothing to test at run time."
+ },
+ "test_public_api_signatures.py::test_curated_public_api_has_builtin_help_documentation": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` wants a doc comment on every handwritten public declaration."
+ },
+ "test_public_api_signatures.py::test_examples_use_public_import_surfaces": {
+  "status": "none",
+  "note": "The examples are a package of their own, so the compiler keeps them to the public API."
+ },
+ "test_public_api_signatures.py::test_existing_thread_methods_default_to_preserving_approval_settings": {
+  "status": "ported",
+  "blood": [
+   "existing thread methods default to preserving approval settings"
+  ]
+ },
+ "test_public_api_signatures.py::test_generated_public_signatures_are_snake_case_and_typed": {
+  "status": "adapted",
+  "blood": [
+   "generated public signatures are snake case and typed"
+  ],
+  "note": "The test sets every option and checks where it goes on the wire. `sync_upstream.py --check` compares the names with Python's."
+ },
+ "test_public_api_signatures.py::test_initialize_metadata_parses_user_agent_shape": {
+  "status": "ported",
+  "blood": [
+   "initialize metadata parses user agent shape"
+  ]
+ },
+ "test_public_api_signatures.py::test_initialize_metadata_requires_non_empty_information": {
+  "status": "ported",
+  "blood": [
+   "initialize metadata requires non empty information"
+  ]
+ },
+ "test_public_api_signatures.py::test_lifecycle_methods_are_codex_scoped": {
+  "status": "script",
+  "note": "`exports.json` maps the lifecycle methods to functions of the package. `sync_upstream.py --check` wants them there and not on `Thread`."
+ },
+ "test_public_api_signatures.py::test_new_thread_methods_default_to_auto_review": {
+  "status": "ported",
+  "blood": [
+   "new thread methods default to auto review"
+  ]
+ },
+ "test_public_api_signatures.py::test_package_and_default_client_versions_follow_project_version": {
+  "status": "ported",
+  "blood": [
+   "package and default client versions follow project version"
+  ]
+ },
+ "test_public_api_signatures.py::test_package_includes_py_typed_marker": {
+  "status": "none",
+  "note": "Python packaging, release or code generation of the Python SDK."
+ },
+ "test_public_api_signatures.py::test_package_root_exports_only_public_api": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` compares every public name with `exports.json` and with the declarations in the Blood sources."
+ },
+ "test_public_api_signatures.py::test_package_star_import_matches_public_api": {
+  "status": "none",
+  "note": "Blood has no imports."
+ },
+ "test_public_api_signatures.py::test_root_exports_approval_mode": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` compares every public name with `exports.json` and with the declarations in the Blood sources."
+ },
+ "test_public_api_signatures.py::test_root_exports_codex_config": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` compares every public name with `exports.json` and with the declarations in the Blood sources."
+ },
+ "test_public_api_signatures.py::test_root_exports_sandbox_presets": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` compares every public name with `exports.json` and with the declarations in the Blood sources."
+ },
+ "test_public_api_signatures.py::test_root_exports_turn_result": {
+  "status": "ported",
+  "blood": [
+   "root exports turn result"
+  ]
+ },
+ "test_public_api_signatures.py::test_turn_input_methods_accept_string_shortcut": {
+  "status": "ported",
+  "blood": [
+   "turn input methods accept string shortcut"
+  ]
+ },
+ "test_public_api_signatures.py::test_turn_run_methods_return_turn_result": {
+  "status": "none",
+  "note": "The compiler checks this, so there's nothing to test at run time."
+ },
+ "test_public_api_signatures.py::test_types_module_exports_curated_public_types": {
+  "status": "script",
+  "note": "`sync_upstream.py --check` compares every public name with `exports.json` and with the declarations in the Blood sources."
+ },
+ "test_public_api_signatures.py::test_types_star_import_matches_public_types": {
+  "status": "none",
+  "note": "Blood has no imports."
+ },
+ "test_real_app_server_integration.py::test_notebook_advanced_cell_smoke": {
+  "status": "none",
+  "note": "It runs Python's notebook."
+ },
+ "test_real_app_server_integration.py::test_notebook_bootstrap_resolves_sdk_and_runtime_from_unrelated_cwd": {
+  "status": "none",
+  "note": "It runs Python's notebook."
+ },
+ "test_real_app_server_integration.py::test_notebook_sync_cell_smoke": {
+  "status": "none",
+  "note": "It runs Python's notebook."
+ },
+ "test_real_app_server_integration.py::test_real_async_thread_run_convenience_smoke": {
+  "status": "opt-in",
+  "blood": [
+   "real async thread turn usage and ids smoke"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_async_thread_turn_usage_and_ids_smoke": {
+  "status": "opt-in",
+  "blood": [
+   "real async thread turn usage and ids smoke"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_examples_run_and_assert": {
+  "status": "none",
+  "note": "It runs Python's examples."
+ },
+ "test_real_app_server_integration.py::test_real_initialize_and_model_list": {
+  "status": "opt-in",
+  "blood": [
+   "real initialize and model list"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_quickstart_style_flow_smoke": {
+  "status": "opt-in",
+  "blood": [
+   "real quickstart style flow smoke"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_streaming_smoke_turn_completed": {
+  "status": "opt-in",
+  "blood": [
+   "real streaming smoke turn completed"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_thread_and_turn_start_smoke": {
+  "status": "opt-in",
+  "blood": [
+   "real thread and turn start smoke"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_thread_run_convenience_smoke": {
+  "status": "opt-in",
+  "blood": [
+   "real thread run convenience smoke"
+  ]
+ },
+ "test_real_app_server_integration.py::test_real_turn_interrupt_smoke": {
+  "status": "opt-in",
+  "blood": [
+   "real turn interrupt smoke"
+  ]
+ },
+ "test_turn_subscriptions.py::test_abandoned_handle_releases_completed_history": {
+  "status": "adapted",
+  "blood": [
+   "abandoned handle releases completed history"
+  ],
+  "note": "Handles are linear, so nobody can abandon one. The test closes it unread."
+ },
+ "test_turn_subscriptions.py::test_both_handles_observe_failure_and_release_state": {
+  "status": "ported",
+  "blood": [
+   "both handles observe failure and release state"
+  ]
+ },
+ "test_turn_subscriptions.py::test_cancelled_async_consumer_leaves_other_handle_intact": {
+  "status": "ported",
+  "blood": [
+   "cancelled async consumer leaves other handle intact"
+  ]
+ },
+ "test_turn_subscriptions.py::test_cancelled_queued_start_does_not_send_a_request": {
+  "status": "adapted",
+  "blood": [
+   "cancelled queued start does not send a request"
+  ],
+  "note": "The start waits for another one of the same thread instead of for a thread pool."
+ },
+ "test_turn_subscriptions.py::test_cancelled_turn_start_releases_result_after_response": {
+  "status": "ported",
+  "blood": [
+   "cancelled turn start releases result after response"
+  ]
+ },
+ "test_turn_subscriptions.py::test_closing_one_stream_leaves_other_subscriber_intact": {
+  "status": "ported",
+  "blood": [
+   "closing one stream leaves other subscriber intact"
+  ]
+ },
+ "test_turn_subscriptions.py::test_consumed_deltas_are_released_while_turn_is_active": {
+  "status": "ported",
+  "blood": [
+   "consumed deltas are released while turn is active"
+  ]
+ },
+ "test_turn_subscriptions.py::test_events_or_failure_before_turn_start_returns": {
+  "status": "adapted",
+  "blood": [
+   "events or failure before turn start returns"
+  ],
+  "note": "The cases for the private low-level client fall away."
+ },
+ "test_turn_subscriptions.py::test_failed_start_releases_early_completed_state": {
+  "status": "ported",
+  "blood": [
+   "failed start releases early completed state"
+  ]
+ },
+ "test_turn_subscriptions.py::test_late_join_starts_with_future_events": {
+  "status": "adapted",
+  "blood": [
+   "late join starts with future events"
+  ],
+  "note": "`run` gathers what is left after `next`. Python's test puts the consumed event back in front."
+ },
+ "test_turn_subscriptions.py::test_low_level_start_keeps_implicit_registration_and_explicit_unregister": {
+  "status": "none",
+  "note": "Private Python internals. The port has subscriptions only, no default consumer for each turn."
+ },
+ "test_turn_subscriptions.py::test_pending_join_starts_at_request_while_original_handle_finishes": {
+  "status": "ported",
+  "blood": [
+   "pending join starts at request while original handle finishes"
+  ]
+ },
+ "test_turn_subscriptions.py::test_slow_subscriber_keeps_unread_deltas_until_it_consumes_them": {
+  "status": "ported",
+  "blood": [
+   "slow subscriber keeps unread deltas until it consumes them"
+  ]
+ }
+}
