@@ -1,2 +1,2 @@
 /// The library, and the programs that show how to use it.
-Workspace { members: [".", "examples"], toolchain: "0.0.22" }
+Workspace { members: [".", "examples"], toolchain: "0.0.23" }

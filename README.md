@@ -8,7 +8,7 @@ See [UPSTREAM.md](UPSTREAM.md) for version and feature coverage. OpenAI does not
 
 ## Install
 
-Use Blood 0.0.22, Clang 16 or newer and the Codex CLI. From the directory containing your app's `package.blood`, run
+Use Blood 0.0.23, Clang 16 or newer and the Codex CLI. From the directory containing your app's `package.blood`, run
 
 ```sh
 blood pkg add https://github.com/jimmystridh/codex-sdk-blood.git \
