@@ -123,7 +123,7 @@ These come from reading the code. They weren't reproduced with Python.
 
 ## Blood versions
 
-The workspace pins Blood 0.0.23. Its `Mutex.with` propagates failures, so it handles both fallible and infallible operations.
+The workspace pins Blood 0.0.24. Its `Mutex.with` propagates failures, so it handles both fallible and infallible operations.
 
 ### Problems met while porting with Blood 0.0.19
 
