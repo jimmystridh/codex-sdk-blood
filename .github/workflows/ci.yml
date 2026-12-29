@@ -13,6 +13,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+env:
+  BLOOD_VERSION: "0.0.26"
+  BLOOD_SHA256_LINUX: 48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6
+  BLOOD_SHA256_MACOS: d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028
+
 jobs:
   blood:
     name: Blood on ${{ matrix.os }}
@@ -21,13 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            platform: linux-x86_64
-            sha256: 48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6
-          - os: macos-26
-            platform: macos-arm64
-            sha256: d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028
+        # GitHub is often short of Macs, so a real one is only used when CI is started by hand.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-24.04", "macos-26"]' || '["ubuntu-24.04"]') }}
     env:
       BLOOD_TOOLCHAIN_AUTO: "0"
     steps:
@@ -36,14 +36,13 @@ jobs:
           persist-credentials: false
       - name: Install Blood
         env:
-          VERSION: "0.0.26"
-          PLATFORM: ${{ matrix.platform }}
-          SHA256: ${{ matrix.sha256 }}
+          PLATFORM: ${{ runner.os == 'macOS' && 'macos-arm64' || 'linux-x86_64' }}
+          SHA256: ${{ runner.os == 'macOS' && env.BLOOD_SHA256_MACOS || env.BLOOD_SHA256_LINUX }}
         working-directory: ${{ runner.temp }}
         run: |
-          archive="blood-$VERSION-$PLATFORM.tar.gz"
+          archive="blood-$BLOOD_VERSION-$PLATFORM.tar.gz"
           curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/anomalyco/blood/releases/download/v$VERSION/$archive" -o "$archive"
+            "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/$archive" -o "$archive"
           echo "$SHA256  $archive" | shasum -a 256 -c -
           mkdir blood-sdk
           tar -xzf "$archive" -C blood-sdk
@@ -57,6 +56,27 @@ jobs:
           for example in hello approvals concurrent; do
             blood build "examples.$example.main" -o "$RUNNER_TEMP/$example"
           done
+
+  macos:
+    name: Blood on macOS in iDroid
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/macos
+        with:
+          blood-version: ${{ env.BLOOD_VERSION }}
+          blood-sha256: ${{ env.BLOOD_SHA256_MACOS }}
+      - run: macos blood check
+      - run: macos blood lint
+      - run: macos blood test --skip-tag real_codex
+      - name: Build examples
+        run: |
+          macos 'for example in hello approvals concurrent; do
+            blood build "examples.$example.main" -o "/tmp/$example"
+          done'
 
   upstream:
     name: Python SDK contract

@@ -127,7 +127,7 @@ uv run --no-project upstream/sync_upstream.py --check
 ```
 
 The offline tests use a fake app server and small shell scripts. The upstream check fetches the pinned Python SDK from GitHub.
-GitHub Actions runs the offline tests and builds all three examples on Linux and macOS. A separate job checks the upstream contract.
+GitHub Actions runs the offline tests and builds all three examples on Linux and on macOS, which runs in [iDroid](https://github.com/tiann/iDroid) on Linux. Runs that are started by hand also use a real Mac. A separate job checks the upstream contract.
 
 To check the real CLI without starting a model turn, run `RUN_REAL_CODEX_TESTS=1 blood test -k "real initialize and model list"`.
 To run all seven CLI tests, use `RUN_REAL_CODEX_TESTS=1 blood test --tag real_codex`. The other six use your login and can incur model charges.

@@ -1,0 +1,59 @@
+name: macOS on Linux
+description: Starts macOS in iDroid on an ARM Linux machine, and adds the command `macos`, which runs a shell command there with Blood
+inputs:
+  blood-version:
+    description: Version of Blood
+    required: true
+  blood-sha256:
+    description: SHA-256 of Blood's archive for macos-arm64
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/idroid/image
+        key: macos-${{ hashFiles('.github/actions/macos/**') }}
+
+    # Without a cached image: about six minutes.
+    - name: Get iDroid at a fixed version, which the next step would otherwise take from main
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        IDROID: df9f5722b460d08635acc0d4458911d15738fd2f
+      run: |
+        mkdir -p /tmp/idroid/work/iDroid
+        cd /tmp/idroid/work/iDroid
+        git init --quiet
+        git fetch --quiet --depth 1 https://github.com/tiann/iDroid.git "$IDROID"
+        git checkout --quiet FETCH_HEAD
+    - id: idroid
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: owngoal-dev/xcodebuild-linux-action-arm64@06cedbf79494d5093870bc0a1c5e0f9b0b9dceef # v1.3.0
+      with:
+        work-dir: /tmp/idroid/work
+        toolchain-sha256: c04a30720cd197c880d288b67346fccc023b634e8106d0053c4f115c22db745d
+        toolchain-extras-asset: ""
+        mount-workspace: "false"
+        free-disk-space: "false"
+    - name: Make a small image of macOS
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        IKERNEL: ${{ steps.idroid.outputs.ikernel }}
+        RUN: ${{ steps.idroid.outputs.runner }}
+      run: ${{ github.action_path }}/make-image.sh
+
+    - name: Start macOS
+      shell: bash
+      env:
+        VERSION: ${{ inputs.blood-version }}
+        SHA256: ${{ inputs.blood-sha256 }}
+      run: ${{ github.action_path }}/start.sh
+
+    - if: steps.cache.outputs.cache-hit != 'true' && github.ref_name == github.event.repository.default_branch
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/idroid/image
+        key: ${{ steps.cache.outputs.cache-primary-key }}
