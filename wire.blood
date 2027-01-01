@@ -56,7 +56,7 @@ priv const PATIENCE_NS: u64 = 2_000_000_000
 
 /// Asks the app server to stop, and stops it for good if it hasn't within two seconds.
 priv fn stop_child(move c: Child) needs { std.sys.Process } {
-    let Child { io, log: _ } = move c
+    let Child { io, log: _, log_hidden: _ } = move c
     io.close_stdin()
     let _ = leaves_when_asked(mut io)
     std.sys.IoChild.abort(move io)
